@@ -41,7 +41,7 @@ jobs:
           cache-dependency-glob: pyproject.toml
 
       - name: Install (editable, dev extras)
-        run: uv pip install -e ".[dev]"
+        run: uv pip install -e ".[dev,llm]"  # llm: mypy strict type-checks the optional layer too
 
       - name: ruff check
         run: ruff check --output-format=github .
