@@ -105,11 +105,13 @@ class RepoAnalyzer:
         clone_timeout_s: float = DEFAULT_CLONE_TIMEOUT_S,
         max_files: int = DEFAULT_MAX_FILES,
         max_file_bytes: int = DEFAULT_MAX_FILE_BYTES,
+        benchmarks_path: Path | None = None,
     ) -> None:
         self.workspace = workspace
         self.clone_timeout_s = clone_timeout_s
         self.max_files = max_files
         self.max_file_bytes = max_file_bytes
+        self.benchmarks_path = benchmarks_path
 
     def run(self, state: RunState, tracer: Tracer) -> RunState:
         repo_dir, commit = self._acquire(state, tracer)
@@ -186,18 +188,39 @@ class RepoAnalyzer:
         target.parent.mkdir(parents=True, exist_ok=True)
 
         safe_url = redact_url(url)
-        tracer.emit(self.name, "clone_started", url=safe_url, target=str(target))
-        self._clone(url, target)
+        pin = self._pinned_commit(url)
+        tracer.emit(self.name, "clone_started", url=safe_url, target=str(target), pin=pin)
+        if pin is None:
+            self._clone(url, target)
+        else:
+            self._clone(url, target, pin=pin)
         commit = read_head_sha(target)
+        if pin is not None and commit != pin:
+            raise RuntimeError(f"checked out {commit}, expected the pinned commit {pin}")
         tracer.emit(self.name, "clone_finished", url=safe_url, commit=commit)
         return target, commit
 
-    def _clone(self, url: str, target: Path) -> None:
+    def _pinned_commit(self, url: str) -> str | None:
+        """`commit:` of the benchmark entry for this repo: the run uses that exact snapshot."""
+        if self.benchmarks_path is None:
+            return None
+        # ленивый импорт: paper_parser тянет arXiv-клиент, анализатору он не нужен
+        from reprolab.agents.paper_parser import find_benchmark_entry
+
+        entry = find_benchmark_entry(url, self.benchmarks_path)
+        raw = entry.get("commit") if entry else None
+        if raw is None:
+            return None
+        pin = str(raw).strip().lower()
+        if not SHA_RE.match(pin):
+            raise ValueError(f"benchmark commit must be a full SHA, got {raw!r}")
+        return pin
+
+    def _clone(self, url: str, target: Path, *, pin: str | None = None) -> None:
         git = shutil.which("git")
         if git is None:
             raise RuntimeError("git executable not found in PATH")
-        args = [
-            git,
+        config = [
             "-c",
             "protocol.ext.allow=never",
             "-c",
@@ -216,13 +239,6 @@ class RepoAnalyzer:
             # пустое значение сбрасывает все помощники: Credential Manager не подставит токен
             # пользователя для чужого хоста
             "credential.helper=",
-            "clone",
-            "--depth",
-            "1",
-            "--no-recurse-submodules",
-            "--",
-            url,
-            str(target),
         ]
         # без интерактивного запроса пароля: приватный репо без токена должен падать, а не висеть
         env = {
@@ -231,21 +247,42 @@ class RepoAnalyzer:
             "GCM_INTERACTIVE": "never",
             "GIT_LFS_SKIP_SMUDGE": "1",
         }
-        try:
-            subprocess.run(
-                args,
-                check=True,
-                capture_output=True,
-                text=True,
-                timeout=self.clone_timeout_s,
-                env=env,
-            )
-        except subprocess.TimeoutExpired as exc:
-            raise RuntimeError(f"git clone timed out after {self.clone_timeout_s}s") from exc
-        except subprocess.CalledProcessError as exc:
-            tail = (exc.stderr or "").strip()[-500:]
-            tail = tail.replace(url, redact_url(url))
-            raise RuntimeError(f"git clone failed (exit {exc.returncode}): {tail}") from exc
+        if pin is None:
+            clone = [git, *config, "clone", "--depth", "1", "--no-recurse-submodules"]
+            steps = [("clone", [*clone, "--", url, str(target)])]
+        else:
+            # скачиваем только закреплённый коммит: clone HEAD + fetch тянули бы репозиторий дважды
+            tgt = ["-C", str(target)]
+            steps = [
+                ("init", [git, *config, "init", "-q", str(target)]),
+                ("remote add", [git, *config, *tgt, "remote", "add", "origin", url]),
+                (
+                    "fetch",
+                    [git, *config, *tgt, "fetch", "-q", "--depth", "1", "--no-tags", "origin", pin],
+                ),
+                (
+                    "checkout",
+                    [git, *config, *tgt, "-c", "advice.detachedHead=false", "checkout", "-q", pin],
+                ),
+            ]
+        for verb, args in steps:
+            try:
+                subprocess.run(
+                    args,
+                    check=True,
+                    capture_output=True,
+                    text=True,
+                    timeout=self.clone_timeout_s,
+                    env=env,
+                )
+            except subprocess.TimeoutExpired as exc:
+                raise RuntimeError(f"git {verb} timed out after {self.clone_timeout_s}s") from exc
+            except subprocess.CalledProcessError as exc:
+                tail = (exc.stderr or "").strip()[-500:]
+                tail = tail.replace(url, redact_url(url))
+                what = f"git {verb}" if pin is None else f"git {verb} of the pinned commit {pin}"
+                raise RuntimeError(f"{what} failed (exit {exc.returncode}): {tail}") from exc
+        # origin с токеном нужен был только для скачивания
         self._scrub_remote(git, url, target, env)
 
     def _scrub_remote(self, git: str, url: str, target: Path, env: dict[str, str]) -> None:

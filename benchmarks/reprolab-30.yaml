@@ -290,6 +290,7 @@ selected:
   - id: gat
     source: classic
     repo: https://github.com/PetarV-/GAT
+    commit: 5af87e7fce2b90ae1cbd621cd58059036a3c7436  # HEAD on 2026-12-03, pinned before M4
     license: MIT
     last_commit: 2021
     paper: {title: "Graph Attention Networks", arxiv: "1710.10903"}
@@ -305,6 +306,7 @@ selected:
   - id: gae
     source: classic
     repo: https://github.com/tkipf/gae
+    commit: 0ebbe9b9a8f496eb12deb9aa6a62e7016b5a5ac3  # HEAD on 2026-12-03, pinned before M4
     license: MIT
     last_commit: 2020
     paper: {title: "Variational Graph Auto-Encoders", arxiv: "1611.07308"}
@@ -321,6 +323,7 @@ selected:
   - id: rgcn
     source: classic
     repo: https://github.com/tkipf/relational-gcn
+    commit: 4bec1341dd46b72bf482f7ed26c2dca4533577f6  # HEAD on 2026-12-03, pinned before M4
     license: MIT
     last_commit: 2019
     paper: {title: "Modeling Relational Data with Graph Convolutional Networks", arxiv: "1703.06103"}
@@ -337,6 +340,7 @@ selected:
   - id: planetoid
     source: classic
     repo: https://github.com/kimiyoung/planetoid
+    commit: af6abf468a772cc055bec88c52e4d6f51b7c37e3  # HEAD on 2026-12-03, pinned before M4
     license: MIT
     last_commit: 2020
     paper: {title: "Revisiting Semi-Supervised Learning with Graph Embeddings", arxiv: "1603.08861"}
@@ -352,6 +356,7 @@ selected:
   - id: tcn_seqmnist
     source: classic
     repo: https://github.com/locuslab/TCN
+    commit: 2f8c2b817050206397458dfd1f5a25ce8a32fe65  # HEAD on 2026-12-03, pinned before M4
     license: MIT
     last_commit: 2022
     paper: {title: "An Empirical Evaluation of Generic Convolutional and Recurrent Networks for Sequence Modeling", arxiv: "1803.01271"}
@@ -368,6 +373,7 @@ selected:
   - id: awd_lstm
     source: classic
     repo: https://github.com/salesforce/awd-lstm-lm
+    commit: 1d466ec5875675ca6b6f0caacbb741240a29da9e  # HEAD on 2026-12-03, pinned before M4
     license: BSD-3-Clause
     last_commit: 2022
     archived: true
@@ -386,6 +392,7 @@ selected:
   - id: resnet_cifar
     source: classic
     repo: https://github.com/akamaster/pytorch_resnet_cifar10
+    commit: d5489e8995e81e91ce6b1d69dcc98ad579b0b153  # HEAD on 2026-12-03, pinned before M4
     license: BSD-2-Clause
     last_commit: 2024
     paper: {title: "Deep Residual Learning for Image Recognition", arxiv: "1512.03385"}
@@ -403,6 +410,7 @@ selected:
   - id: cutout
     source: classic
     repo: https://github.com/uoguelph-mlrg/Cutout
+    commit: 287f934ea5fa00d4345c2cccecf3552e2b1c33e3  # HEAD on 2026-12-03, pinned before M4
     license: ECL-2.0
     last_commit: 2020
     paper: {title: "Improved Regularization of Convolutional Neural Networks with Cutout", arxiv: "1708.04552"}
@@ -420,6 +428,7 @@ selected:
   - id: odenet_mnist
     source: classic
     repo: https://github.com/rtqichen/torchdiffeq
+    commit: 657943acefa826ef04c025ebeb1ff5e9d60dc268  # HEAD on 2026-12-03, pinned before M4
     license: MIT
     last_commit: 2025
     paper: {title: "Neural Ordinary Differential Equations", arxiv: "1806.07366"}
@@ -437,6 +446,7 @@ selected:
   - id: dropout_uncertainty
     source: classic
     repo: https://github.com/yaringal/DropoutUncertaintyExps
+    commit: 6eb4497628d12b0f300f4b4f6bdc386bebad565c  # HEAD on 2026-12-03, pinned before M4
     license: "BSD-2-Clause; Yarin Gal contributions CC-BY-NC-4.0"
     last_commit: 2022
     paper: {title: "Dropout as a Bayesian Approximation: Representing Model Uncertainty in Deep Learning", arxiv: "1506.02142"}
@@ -452,6 +462,7 @@ selected:
   - id: ncf
     source: classic
     repo: https://github.com/hexiangnan/neural_collaborative_filtering
+    commit: 4aab159e81c44b062c091bdaed0ab54ac632371f  # HEAD on 2026-12-03, pinned before M4
     license: Apache-2.0
     last_commit: 2022
     paper: {title: "Neural Collaborative Filtering", arxiv: "1708.05031"}
@@ -468,6 +479,7 @@ selected:
   - id: capsnet
     source: classic
     repo: https://github.com/XifengGuo/CapsNet-Keras
+    commit: 2f6d47dd205c7d77fc3d43626feee4c45d3c6db4  # HEAD on 2026-12-03, pinned before M4
     license: MIT
     last_commit: 2020
     paper: {title: "Dynamic Routing Between Capsules", arxiv: "1710.09829"}
@@ -486,6 +498,7 @@ selected:
   - id: pygcn
     source: classic
     repo: https://github.com/tkipf/pygcn
+    commit: 1600b5b748b3976413d1e307540ccc62605b4d6d  # HEAD on 2026-12-03, pinned before M4
     license: MIT
     last_commit: 2020
     paper: {title: "Semi-Supervised Classification with Graph Convolutional Networks", arxiv: "1609.02907"}

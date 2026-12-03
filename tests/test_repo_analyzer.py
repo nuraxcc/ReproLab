@@ -417,3 +417,108 @@ def test_clone_disables_lfs_and_credential_helpers(
     assert env["GIT_TERMINAL_PROMPT"] == "0"
     # remote set-url идёт с тем же окружением
     assert calls[1][1]["GIT_LFS_SKIP_SMUDGE"] == "1"
+
+
+PIN = "b" * 40
+
+
+def suite_with_commit(tmp_path: Path, commit: str) -> Path:
+    path = tmp_path / "suite.yaml"
+    path.write_text(
+        "selected:\n"
+        "  - id: r\n"
+        "    repo: https://github.com/o/r\n"
+        f"    commit: {commit}\n"
+        "    claims: []\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_pinned_commit_is_fetched_and_checked_out(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[list[str]] = []
+
+    def fake_run(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr("reprolab.agents.repo_analyzer.shutil.which", lambda _: "git")
+    monkeypatch.setattr("reprolab.agents.repo_analyzer.subprocess.run", fake_run)
+    RepoAnalyzer()._clone("https://u:tok@github.com/o/r.git", tmp_path / "repo", pin=PIN)
+
+    verbs = [
+        next(a for a in c if a in ("clone", "init", "fetch", "checkout", "remote")) for c in calls
+    ]
+    # HEAD не клонируется: качается только закреплённый коммит
+    assert verbs == ["init", "remote", "fetch", "checkout", "remote"]
+    assert calls[1][-3:] == ["add", "origin", "https://u:tok@github.com/o/r.git"]
+    for step in calls[:4]:
+        assert "credential.helper=" in step and "core.autocrlf=false" in step
+    assert calls[2][-2:] == ["origin", PIN] and "--depth" in calls[2]
+    assert calls[3][-1] == PIN
+    # в конце токен вычищается из origin
+    assert calls[4][-3:] == ["set-url", "origin", "https://***@github.com/o/r.git"]
+
+
+def test_pinned_commit_failure_redacts_token(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    url = "https://u:tok@github.com/o/r.git"
+
+    def fake_run(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        if "fetch" in args:
+            raise subprocess.CalledProcessError(128, args, "", f"fatal: {url} no such commit")
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr("reprolab.agents.repo_analyzer.shutil.which", lambda _: "git")
+    monkeypatch.setattr("reprolab.agents.repo_analyzer.subprocess.run", fake_run)
+    with pytest.raises(RuntimeError, match="pinned commit") as info:
+        RepoAnalyzer()._clone(url, tmp_path / "repo", pin=PIN)
+    assert "tok" not in str(info.value)
+
+
+def test_run_uses_the_suite_commit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, object] = {}
+
+    def fake_clone(self: RepoAnalyzer, url: str, target: Path, *, pin: str | None = None) -> None:
+        seen["pin"] = pin
+        write(target, "main.py", MAIN_GUARD)
+        write(target, ".git/HEAD", f"{PIN}\n")
+
+    monkeypatch.setattr(RepoAnalyzer, "_clone", fake_clone)
+    suite = suite_with_commit(tmp_path, PIN.upper())
+    state = RunState(run_id="run-pin", input=RunInput(repo_url="https://github.com/o/r.git"))
+    tracer = Tracer(state.run_id)
+    result = RepoAnalyzer(workspace=tmp_path / "ws", benchmarks_path=suite).run(state, tracer)
+
+    assert seen["pin"] == PIN
+    assert result.repo is not None and result.repo.commit == PIN
+
+
+def test_run_rejects_head_that_differs_from_the_pin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fake_clone(self: RepoAnalyzer, url: str, target: Path, *, pin: str | None = None) -> None:
+        write(target, ".git/HEAD", f"{'c' * 40}\n")
+
+    monkeypatch.setattr(RepoAnalyzer, "_clone", fake_clone)
+    suite = suite_with_commit(tmp_path, PIN)
+    state = RunState(run_id="run-pin", input=RunInput(repo_url="https://github.com/o/r"))
+    with pytest.raises(RuntimeError, match="expected the pinned commit"):
+        RepoAnalyzer(workspace=tmp_path / "ws", benchmarks_path=suite).run(
+            state, Tracer(state.run_id)
+        )
+
+
+def test_suite_commit_must_be_a_full_sha(tmp_path: Path) -> None:
+    suite = suite_with_commit(tmp_path, "abc123")
+    with pytest.raises(ValueError, match="full SHA"):
+        RepoAnalyzer(benchmarks_path=suite)._pinned_commit("https://github.com/o/r")
+
+
+def test_no_suite_means_no_pin(tmp_path: Path) -> None:
+    assert RepoAnalyzer()._pinned_commit("https://github.com/o/r") is None
+    suite = suite_with_commit(tmp_path, PIN)
+    assert RepoAnalyzer(benchmarks_path=suite)._pinned_commit("https://github.com/x/y") is None

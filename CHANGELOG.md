@@ -14,6 +14,11 @@ All notable changes to this project are documented here. Format:
   claim check and the pyramid. Every line is taken from the recorded trace; the scene also renders
   to 1080p MP4 (`docs/media/explainer/README.md`).
 
+### Fixed
+- Benchmark `commit:` pins were ignored: every run cloned the default branch HEAD. The Repo
+  Analyzer now fetches exactly the pinned commit (one shallow fetch, no HEAD download) and fails the
+  run if it cannot be checked out. `reprolab-30.yaml` pins all 25 non-pilot entries.
+
 ## [0.1.0] — 2026-12-03
 
 First public alpha. The full pipeline is wired end to end; validation on real papers is ongoing. Expect breaking changes.

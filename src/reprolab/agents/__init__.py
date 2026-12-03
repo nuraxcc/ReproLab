@@ -30,7 +30,7 @@ def default_pipeline(
     `memory` / `cpus` are container limits (`docker run --memory/--cpus`) for both sandboxes.
     The optional LLM layer (v2.2) is used only in `repair` mode and only if the `anthropic`
     package and an API key are available; otherwise everything stays deterministic.
-    `benchmarks_path` is the suite yaml whose entry (claims, command, data, repeats) applies
+    `benchmarks_path` is the suite yaml whose entry (commit, claims, command, data, repeats) applies
     to a repo URL; None = the bundled ReproLab-Mini list.
     """
     llm = None
@@ -55,7 +55,7 @@ def default_pipeline(
     else:
         raise ValueError(f"unknown mode: {mode!r}")
     return [
-        RepoAnalyzer(workspace=workspace),
+        RepoAnalyzer(workspace=workspace, benchmarks_path=benchmarks_path),
         PaperParser(llm=llm, benchmarks_path=benchmarks_path),
         env_builder,
         ExperimentRunner(
