@@ -36,7 +36,7 @@ llm = [
     "anthropic>=2.14,<3",
 ]
 dev = [
-    "pytest>=8",
+    "pytest>=9.2.0",
     "ruff>=0.6",
     "mypy>=1.11",
 ]
