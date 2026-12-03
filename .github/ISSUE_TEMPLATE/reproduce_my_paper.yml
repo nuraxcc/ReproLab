@@ -1,0 +1,52 @@
+name: Reproduce my paper
+description: Ask ReproLab to try a paper, or report a paper that does not reach the expected level.
+labels: ["paper"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Only public repositories on github.com, gitlab.com or huggingface.co. The code will be
+        executed in a Docker sandbox. Please make sure the license allows running it.
+  - type: input
+    id: repo
+    attributes:
+      label: Repository URL
+      placeholder: https://github.com/Tiiiger/SGC
+    validations:
+      required: true
+  - type: input
+    id: arxiv
+    attributes:
+      label: arXiv id
+      placeholder: "1902.07153"
+  - type: textarea
+    id: claims
+    attributes:
+      label: Claims
+      description: |
+        Numbers from the paper to check: metric, value, tolerance, where it is (table/figure),
+        and what the script prints. A claims JSON (see docs/INSTALL.md#5-claims-file) is ideal.
+      render: json
+      placeholder: |
+        {"claims": [{"description": "Cora test accuracy (Table 2)", "metric": "test_accuracy",
+          "value": 81.0, "tolerance": 0.5, "unit": "%",
+          "pattern": "Test Accuracy:\\s*([0-9.]+)", "scale": 100}]}
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Command
+      description: The command that produces the numbers, and the working directory if not the root.
+      placeholder: python citation.py --dataset cora --tuned
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: Level reached, where it stopped, relevant output. Leave empty if you have not tried yet.
+      render: text
+  - type: dropdown
+    id: gpu
+    attributes:
+      label: Does the experiment need a GPU?
+      options: ["No", "Yes", "Not sure"]

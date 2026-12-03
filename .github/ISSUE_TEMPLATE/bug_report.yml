@@ -1,0 +1,49 @@
+name: Bug report
+description: ReproLab itself crashed or behaved wrongly.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! If a specific paper fails to reproduce, use the
+        "Reproduce my paper" template instead. Do not paste API keys or tokens.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you got.
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: The exact `reprolab ...` command or UI action.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output / trace excerpt
+      description: Relevant CLI output or lines from `runs/<run_id>/trace.jsonl`.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: ReproLab version
+      description: Output of `reprolab version` (or the git commit).
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS
+      options: [Windows, macOS, Linux, GitHub Action]
+    validations:
+      required: true
+  - type: input
+    id: docker
+    attributes:
+      label: Docker version
+      description: Output of `docker version --format '{{.Server.Version}}'`.

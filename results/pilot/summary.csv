@@ -1,0 +1,6 @@
+id,paper,repo,mode,run_id,level,level5_partial,attempts,fix_changes,rule_fixes,llm_fixes,author_issues,claims_passed,claims_total,codes,first_blocking,terminal,failed_stage,duration_s
+airbench,94% on CIFAR-10 in 3.29 Seconds on a Single GPU,https://github.com/KellerJordan/cifar10-airbench,repair,run-60dbb342,0,False,1,0,0,0,0,0,1,MISS INFRA,INFRA,INFRA,env_builder,1804.5
+dgi,Deep Graph Infomax,https://github.com/PetarV-/DGI,repair,run-8fbbaadc,2,False,1,0,0,0,0,0,0,MISS INFRA,INFRA,INFRA,paper_parser,3840.2
+forward_forward,The Forward-Forward Algorithm,https://github.com/loeweX/Forward-Forward,repair,run-2992a8ad,1,False,2,3,1,0,0,0,0,MISS INFRA,MISS,INFRA,paper_parser,1835.7
+gcn,Semi-Supervised Classification with Graph Convolutional Networks,https://github.com/tkipf/gcn,repair,run-94b8dfa7,4,True,5,4,4,0,2,1,3,ABI PIN API,ABI,,,77.5
+sgc,Simplifying Graph Convolutional Networks,https://github.com/Tiiiger/SGC,repair,run-608b45e8,1,False,2,5,1,0,0,0,3,MISS API INFRA,API,INFRA,experiment_runner,1840.7

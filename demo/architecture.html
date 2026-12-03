@@ -1,0 +1,283 @@
+<title>ReproLab Architecture</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none';">
+<script>try { var t = localStorage.getItem("reprolab.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: lab notebook — narrow reading column, one wide interactive pipeline band, data in mono */
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --ink: #161a22; --muted: #5b6475; --line: #dde1e8;
+  --accent: #3f5bd9; --accent-soft: #e7ebfc;
+  --ok: #1f8a5b; --ok-soft: #e3f4ec; --warn: #a66a00; --warn-soft: #fbf0d9; --bad: #c23b3b; --bad-soft: #fbe6e6; --plan: #7b8494; --plan-soft: #eef0f3;
+  --display: "Space Grotesk", Bahnschrift, "Segoe UI Variable Display", "Segoe UI", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --body: "IBM Plex Sans", "Inter", "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, -apple-system, Roboto, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Code", "JetBrains Mono", "SF Mono", Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f1218; --surface: #171b23; --ink: #e8ebf1; --muted: #98a1b3; --line: #2a303c;
+  --accent: #8ea2ff; --accent-soft: #1e2645;
+  --ok: #5fd39c; --ok-soft: #12291f; --warn: #f0b54d; --warn-soft: #2c2312; --bad: #ff8585; --bad-soft: #2f1717; --plan: #8a93a3; --plan-soft: #1d222b;
+  color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0f1218; --surface: #171b23; --ink: #e8ebf1; --muted: #98a1b3; --line: #2a303c;
+  --accent: #8ea2ff; --accent-soft: #1e2645;
+  --ok: #5fd39c; --ok-soft: #12291f; --warn: #f0b54d; --warn-soft: #2c2312; --bad: #ff8585; --bad-soft: #2f1717; --plan: #8a93a3; --plan-soft: #1d222b;
+  color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.6 var(--body); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 64px; }
+.wrap { max-width: 1040px; margin: 0 auto; display: grid; gap: 56px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(2rem, 4vw, 2.75rem); line-height: 1.1; }
+h2 { font-size: 1.5rem; }
+h3 { font-size: 1.1rem; }
+p { margin: 0; max-width: 65ch; }
+.eyebrow { font: 500 12px/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lede { color: var(--muted); font-size: 1.1rem; }
+header { display: grid; gap: 16px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { font: 500 13px/1 var(--mono); padding: 7px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.chip b { color: var(--ink); font-weight: 500; }
+section { display: grid; gap: 20px; }
+.sec-head { display: grid; gap: 6px; }
+
+/* pipeline */
+.pipeline { display: grid; gap: 14px; }
+.orch { justify-self: center; }
+.agents { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; position: relative; }
+.node { all: unset; cursor: pointer; display: grid; gap: 6px; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); min-width: 0; transition: border-color .15s, transform .15s; }
+.node:hover { border-color: var(--accent); }
+.node:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.node[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.node .name { font: 600 14px/1.25 var(--display); }
+.node .step { font: 500 11px/1 var(--mono); color: var(--muted); }
+.pill { justify-self: start; font: 500 11px/1 var(--mono); padding: 4px 7px; border-radius: 999px; }
+.pill.done { color: var(--ok); background: var(--ok-soft); }
+.pill.wip { color: var(--warn); background: var(--warn-soft); }
+.pill.plan { color: var(--plan); background: var(--plan-soft); }
+.flow { height: 2px; background: repeating-linear-gradient(90deg, var(--line) 0 8px, transparent 8px 14px); }
+.detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; padding: 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.detail h3 { margin-bottom: 6px; }
+.detail dl { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 8px 14px; margin: 0; font-size: 14px; }
+.detail dt { color: var(--muted); font: 500 12px/1.6 var(--mono); text-transform: uppercase; letter-spacing: .05em; }
+.detail dd { margin: 0; min-width: 0; }
+.detail ul { margin: 8px 0 0; padding-left: 18px; font-size: 14px; display: grid; gap: 4px; }
+code { font: 13px/1.5 var(--mono); background: var(--plan-soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+
+/* pyramid */
+.pyr { display: grid; gap: 6px; }
+.lv { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); margin-inline: auto; width: 100%; }
+.lv .c { font: 500 13px var(--mono); color: var(--accent); }
+.lv .how { font-size: 13px; color: var(--muted); }
+.formula { font: 15px/1.7 var(--mono); padding: 16px 18px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); overflow-x: auto; }
+
+/* replay */
+.replay-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+button.ctl { font: 500 14px var(--body); padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+button.ctl.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+button.ctl:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.progress { flex: 1; min-width: 120px; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+.progress > div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+.timeline { display: grid; gap: 8px; }
+.ev { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 14px; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); font-size: 14px; transition: opacity .3s; }
+.ev.future { opacity: .32; }
+.ev .who { font: 500 12px/1.5 var(--mono); color: var(--muted); }
+.ev .what { min-width: 0; }
+.ev .what b { font-weight: 600; }
+.ev.fail { border-color: color-mix(in srgb, var(--bad) 40%, var(--line)); background: var(--bad-soft); }
+.ev.fix { border-color: color-mix(in srgb, var(--ok) 40%, var(--line)); background: var(--ok-soft); }
+.ev pre { margin: 6px 0 0; font: 12px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
+.note { font-size: 14px; color: var(--muted); }
+.fixers { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+.fx { padding: 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); display: grid; gap: 6px; font-size: 14px; }
+.fx .n { font: 500 12px var(--mono); color: var(--accent); }
+footer { color: var(--muted); font-size: 13px; }
+
+@media (max-width: 820px) {
+  .agents { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .detail { grid-template-columns: minmax(0, 1fr); }
+  .ev { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .lv { grid-template-columns: 36px minmax(0, 1fr); }
+  .lv .how { grid-column: 2; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">ReproLab · system model · M1</span>
+    <h1>How a paper gets reproduced, agent by agent</h1>
+    <p class="lede">An orchestrator passes one typed state through six agents. Each agent reads the state, adds its own result, and writes events to a trace. Numbers are compared by code, never by the language model.</p>
+    <div class="chips">
+      <span class="chip">tests <b>474 passed</b></span>
+      <span class="chip">sandbox <b>Docker 29.9 · GPU GTX 1650</b></span>
+      <span class="chip">pilot <b>5 real repos · GCN, SGC at L4</b></span>
+      <span class="chip">status <b>M3 · end to end</b></span>
+    </div>
+  </header>
+
+  <section aria-labelledby="pipe-h">
+    <div class="sec-head">
+      <span class="eyebrow">Pipeline</span>
+      <h2 id="pipe-h">Six agents, one state</h2>
+      <p class="note">Select an agent to see what it takes in, what it returns and which trace events it writes.</p>
+    </div>
+    <div class="pipeline">
+      <button class="node orch" data-id="orch" aria-pressed="false"><span class="step">control</span><span class="name">Orchestrator</span><span class="pill done">built</span></button>
+      <div class="flow" aria-hidden="true"></div>
+      <div class="agents" id="agents"></div>
+    </div>
+    <div class="detail" id="detail" aria-live="polite"></div>
+  </section>
+
+  <section aria-labelledby="pyr-h">
+    <div class="sec-head">
+      <span class="eyebrow">Metric · ADR-0003</span>
+      <h2 id="pyr-h">The reproducibility pyramid</h2>
+      <p class="note">Levels are cumulative: a repository counts at a level only if every level below it passed.</p>
+    </div>
+    <div class="pyr" id="pyr"></div>
+    <div class="formula">score = 0.25 · env + 0.25 · exec + 0.50 · claims<br>env = 1 − 0.2 · failed build attempts &nbsp;·&nbsp; exec = 1 at L4, 0.5 at L3<br>claims = mean(pass 1, partial 0.5, fail 0)</div>
+  </section>
+
+  <section aria-labelledby="rep-h">
+    <div class="sec-head">
+      <span class="eyebrow">Real trace · run-5141ae25 · tkipf/gcn</span>
+      <h2 id="rep-h">Replay: the environment repairs itself</h2>
+      <p class="note">These events come from a real Docker run on 25 Nov 2026, not a simulation. The GCN paper's own requirements cannot be installed as written: TensorFlow 1.15.4 has no wheels for current Python, and its pins conflict with each other.</p>
+    </div>
+    <div class="replay-bar">
+      <button class="ctl primary" id="play">Play</button>
+      <button class="ctl" id="step">Next event</button>
+      <button class="ctl" id="reset">Reset</button>
+      <div class="progress" aria-hidden="true"><div id="bar"></div></div>
+      <span class="note" id="count"></span>
+    </div>
+    <div class="timeline" id="timeline"></div>
+    <p class="note">This early trace stops at attempt 3 (setuptools 40.6.3 &lt; 41 required by TensorFlow). The pin-conflict fixer added afterwards resolves it: the current GCN run reaches L4 after 4 fixes, 2 of them in the authors' own pins.</p>
+  </section>
+
+  <section aria-labelledby="fx-h">
+    <div class="sec-head">
+      <span class="eyebrow">Env Builder</span>
+      <h2 id="fx-h">Repair chain, in the order it is tried</h2>
+      <p class="note">One fix per attempt, so every change is tied to the attempt that caused it. A configuration that already failed is never tried twice.</p>
+    </div>
+    <div class="fixers">
+      <div class="fx"><span class="n">1 · ABI</span><b>Python for pinned wheels</b><span>Looks up the pinned release on PyPI and picks the newest Python it has wheels for.</span></div>
+      <div class="fx"><span class="n">2 · PIN</span><b>Resolve pin conflict</b><span>Replaces an author pin with the range the other package actually requires.</span></div>
+      <div class="fx"><span class="n">3 · PY</span><b>Step Python down</b><span>On "requires a different Python" or an import that breaks on newer Python.</span></div>
+      <div class="fx"><span class="n">4 · TORCH</span><b>Unpin torch companions</b><span>Releases torchvision / torchaudio pins that do not match torch.</span></div>
+      <div class="fx"><span class="n">5 · MISS</span><b>Add missing modules</b><span>Adds a package when an import fails with "No module named".</span></div>
+      <div class="fx"><span class="n">6 · last</span><b>Relax unavailable pin</b><span>Removes a pin only when no lower Python can satisfy it.</span></div>
+    </div>
+  </section>
+
+  <footer>ReproLab · alpha · design decisions recorded as ADR-0001 to ADR-0005 · trace data from a local Docker run on 25 Nov 2026</footer>
+</div>
+
+<script>
+const AGENTS = [
+  { id: "parser", step: "1 · paper", name: "Paper Parser", status: "done", label: "built",
+    role: "Reads the paper's LaTeX source and extracts the claims to check: metric, value, table, dataset, hyperparameters.",
+    input: "arXiv id or PDF", output: "PaperSpec", file: "agents/paper_parser.py · llm/claims.py",
+    how: ["claims from your JSON file or the benchmark list", "optional: LLM extracts from arXiv LaTeX on your key", "every extracted number must appear in the source"],
+    events: ["paper_fetched", "claims_loaded", "claims_extracted"] },
+  { id: "repo", step: "2 · code", name: "Repo Analyzer", status: "done", label: "built",
+    role: "Clones the repository and reads it without running anything: dependency files, framework, entrypoints, README commands.",
+    input: "Git URL", output: "RepoSpec", file: "agents/repo_analyzer.py",
+    how: ["shallow clone, credentials stripped from the remote", "AST scan for frameworks and entry scripts", "README parsing follows cd into subfolders"],
+    events: ["clone_started", "clone_finished", "deps_detected", "framework_detected", "entrypoints_detected"] },
+  { id: "env", step: "3 · env", name: "Env Builder", status: "done", label: "built",
+    role: "Builds a Docker image for the repository and repairs it until the imports work, without touching the authors' files.",
+    input: "RepoSpec", output: "EnvSpec", file: "agents/env_builder.py · sandbox/docker.py",
+    how: ["uv installs dependencies at build time", "no network when the code runs", "deterministic fixers first, optional LLM fixer last"],
+    events: ["requirements_parsed", "python_resolved", "attempt_started", "attempt_failed", "fix_applied", "env_ready", "imports_checked"] },
+  { id: "runner", step: "4 · run", name: "Experiment Runner", status: "done", label: "built",
+    role: "Prepares datasets, runs a smoke test, then the authors' command up to 5 times under a time limit and pulls metrics from stdout.",
+    input: "EnvSpec + commands", output: "RunResult", file: "agents/experiment_runner.py · agents/data_prep.py",
+    how: ["datasets fetched in a separate prep container", "repeats compared by their mean; early stop when deterministic", "budget cuts are marked partial, not hidden"],
+    events: ["data_prepared", "smoke_finished", "experiment_started", "metric_found", "experiment_finished"] },
+  { id: "validator", step: "5 · compare", name: "Results Validator", status: "done", label: "built",
+    role: "Matches every claim to a reproduced number and decides pass, partial or fail with a tolerance.",
+    input: "PaperSpec + RunResult", output: "ClaimCheck[]", file: "agents/results_validator.py",
+    how: ["tolerance = max(yours, paper std, 2×SE)", "outside tolerance on a budget run is partial", "missing metric is not_run"],
+    events: ["claim_checked"] },
+  { id: "scorer", step: "6 · score", name: "Repro Scorer", status: "done", label: "built",
+    role: "Computes the pyramid level and the reproducibility score. Runs even when an earlier stage failed.",
+    input: "full RunState", output: "ReproReport", file: "agents/scorer.py · scoring/",
+    how: ["pure formula, no LLM", "weights validated to sum to 1", "report written as JSON next to the trace"],
+    events: ["scored"] },
+];
+const ORCH = { id: "orch", name: "Orchestrator", status: "done", label: "built",
+  role: "Runs the agents in order, stops at the first failure, keeps any partial result the agent attached, and always produces a report.",
+  input: "RunInput", output: "RunState + trace.jsonl", file: "orchestrator.py",
+  how: ["one typed state, State → State per agent", "URLs are redacted before they reach the trace", "the Scorer always runs, even after a failure"],
+  events: ["run_started", "stage_started", "stage_completed", "stage_failed", "run_finished"] };
+
+const LEVELS = [
+  ["L0", "Repository analyzed", "an entrypoint was found"],
+  ["L1", "Dependencies resolved", "the Docker image built"],
+  ["L2", "Imports work", "every third-party import of the entrypoint loads"],
+  ["L3", "Entrypoint starts", "a short smoke run exits with 0"],
+  ["L4", "Experiment completes", "metrics were written"],
+  ["L5", "Metrics within tolerance", "every checked claim passes"],
+];
+
+const TRACE = [
+  ["repo_analyzer", "clone_finished", "Cloned <code>tkipf/gcn</code> at commit <code>39a4089</code>."],
+  ["repo_analyzer", "framework_detected", "Framework <b>TensorFlow</b>, found in 4 of 8 Python files."],
+  ["repo_analyzer", "entrypoints_detected", "Entrypoint <code>gcn/train.py</code>. The README runs it after <code>cd gcn</code>."],
+  ["env_builder", "requirements_parsed", "Five pins from <code>requirements.txt</code>: tensorflow==1.15.4, numpy==1.15.4, scipy==1.1.0, networkx==2.2, setuptools==40.6.3."],
+  ["env_builder", "attempt_failed", "<b>Attempt 1 · Python 3.11 failed.</b>", "Because tensorflow==1.15.4 has no wheels with a matching Python ABI tag (e.g., `cp311`) …", "fail"],
+  ["env_builder", "fix_applied", "<b>Fix:</b> PyPI shows wheels only for cp35, cp36, cp37, so Python 3.11 → 3.7.", null, "fix"],
+  ["env_builder", "attempt_failed", "<b>Attempt 2 · Python 3.7 failed.</b>", "tensorflow==1.15.4 depends on numpy>=1.16.0,<1.19.0 and you require numpy==1.15.4 … incompatible.", "fail"],
+  ["env_builder", "fix_applied", "<b>Fix:</b> the authors' pins contradict each other. numpy==1.15.4 → numpy>=1.16.0,<1.19.0, the range TensorFlow requires.", null, "fix"],
+  ["env_builder", "attempt_failed", "<b>Attempt 3 · Python 3.7 failed.</b>", "tensorflow==1.15.4 depends on setuptools>=41.0.0. And because you require setuptools==40.6.3 …", "fail"],
+  ["scorer", "scored", "Level <b>L0</b>, score 0.00. The trace keeps all three attempts for the report."],
+];
+
+const agentsEl = document.getElementById("agents");
+agentsEl.innerHTML = AGENTS.map(a =>
+  `<button class="node" data-id="${a.id}" aria-pressed="false"><span class="step">${a.step}</span><span class="name">${a.name}</span><span class="pill ${a.status}">${a.label}</span></button>`).join("");
+
+function show(id) {
+  const a = id === "orch" ? ORCH : AGENTS.find(x => x.id === id);
+  document.querySelectorAll(".node").forEach(n => n.setAttribute("aria-pressed", String(n.dataset.id === id)));
+  document.getElementById("detail").innerHTML = `
+    <div><h3>${a.name}</h3><p>${a.role}</p><ul>${a.how.map(h => `<li>${h}</li>`).join("")}</ul></div>
+    <dl>
+      <dt>Input</dt><dd><code>${a.input}</code></dd>
+      <dt>Output</dt><dd><code>${a.output}</code></dd>
+      <dt>Code</dt><dd><code>${a.file}</code></dd>
+      <dt>Status</dt><dd><span class="pill ${a.status}">${a.label}</span></dd>
+      <dt>Events</dt><dd>${a.events.length ? a.events.map(e => `<code>${e}</code>`).join(" ") : "none yet"}</dd>
+    </dl>`;
+}
+document.querySelectorAll(".node").forEach(n => n.addEventListener("click", () => show(n.dataset.id)));
+show("env");
+
+document.getElementById("pyr").innerHTML = LEVELS.map(([c, t, h], i) =>
+  `<div class="lv" style="max-width:${100 - i * 5}%"><span class="c">${c}</span><span>${t}</span><span class="how">${h}</span></div>`).join("");
+
+const tl = document.getElementById("timeline");
+tl.innerHTML = TRACE.map(([who, ev, html, err, kind]) =>
+  `<div class="ev ${kind || ""}"><span class="who">${who}<br>${ev}</span><div class="what">${html}${err ? `<pre>${err.replace(/</g, "&lt;")}</pre>` : ""}</div></div>`).join("");
+const evs = [...tl.children];
+let shown = evs.length, timer = null;
+function render() {
+  evs.forEach((e, i) => e.classList.toggle("future", i >= shown));
+  document.getElementById("bar").style.width = (shown / evs.length * 100) + "%";
+  document.getElementById("count").textContent = `${shown} / ${evs.length} events`;
+}
+function stop() { clearInterval(timer); timer = null; document.getElementById("play").textContent = "Play"; }
+document.getElementById("play").onclick = () => {
+  if (timer) return stop();
+  if (shown >= evs.length) shown = 0;
+  document.getElementById("play").textContent = "Pause";
+  timer = setInterval(() => { shown++; render(); if (shown >= evs.length) stop(); }, 1100);
+  render();
+};
+document.getElementById("step").onclick = () => { stop(); shown = Math.min(evs.length, shown + 1); render(); };
+document.getElementById("reset").onclick = () => { stop(); shown = 0; render(); };
+render();
+</script>

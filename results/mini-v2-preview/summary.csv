@@ -1,0 +1,11 @@
+id,paper,repo,mode,run_id,level,level5_partial,attempts,fix_changes,rule_fixes,llm_fixes,author_issues,claims_passed,claims_total,codes,first_blocking,terminal,failed_stage,duration_s
+airbench,94% on CIFAR-10 in 3.29 Seconds on a Single GPU,https://github.com/KellerJordan/cifar10-airbench,naive,run-9916dfbc,3,False,1,0,0,0,0,0,1,MISS,,,,2226.5
+airbench,94% on CIFAR-10 in 3.29 Seconds on a Single GPU,https://github.com/KellerJordan/cifar10-airbench,repair,run-77d5a625,3,False,1,0,0,0,0,0,1,MISS,,,,1883.1
+dgi,Deep Graph Infomax,https://github.com/PetarV-/DGI,naive,run-76fca775,1,False,1,0,0,0,0,0,1,MISS OTHER,OTHER,OTHER,experiment_runner,496.0
+dgi,Deep Graph Infomax,https://github.com/PetarV-/DGI,repair,run-47dfd216,4,False,2,4,1,0,0,0,1,MISS,,,,1149.4
+forward_forward,The Forward-Forward Algorithm: Some Preliminary Investigations,https://github.com/loeweX/Forward-Forward,naive,run-79048312,1,False,1,0,0,0,0,0,1,MISS,MISS,MISS,experiment_runner,52.1
+forward_forward,The Forward-Forward Algorithm: Some Preliminary Investigations,https://github.com/loeweX/Forward-Forward,repair,run-bc7f68f9,0,False,1,0,0,0,0,0,1,MISS OTHER,OTHER,OTHER,env_builder,60.8
+gcn,Semi-Supervised Classification with Graph Convolutional Networks,https://github.com/tkipf/gcn,naive,run-64fc2aa3,0,False,1,0,0,0,0,0,3,ABI,ABI,ABI,env_builder,44.6
+gcn,Semi-Supervised Classification with Graph Convolutional Networks,https://github.com/tkipf/gcn,repair,run-a8cedea0,4,True,5,5,4,0,2,2,3,ABI PIN API,ABI,,,1968.4
+sgc,Simplifying Graph Convolutional Networks,https://github.com/Tiiiger/SGC,naive,run-8b1b76c1,1,False,1,0,0,0,0,0,3,MISS API,API,MISS,experiment_runner,64.4
+sgc,Simplifying Graph Convolutional Networks,https://github.com/Tiiiger/SGC,repair,run-304ffeb8,4,True,2,5,1,0,0,2,3,MISS API,API,,,710.4

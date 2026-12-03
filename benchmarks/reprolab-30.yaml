@@ -1,0 +1,527 @@
+# ReproLab-30: main sample for M4 (Research Protocol v1, section 3). Compiled 2026-11-26.
+# Sources: ResearchEnvBench (arXiv 2603.06739, github.com/No-518/ResearchEnvBench,
+#   scripts_repos_table.csv / scripts_repos_test_categories.csv @ 7db4ca7d), GitHub pages / raw files
+#   of every listed repo, arXiv / ar5iv for claim values. Pilot entries are copied from reprolab-mini.yaml.
+# Honesty note:
+#   - Every claim value was read from the paper (arXiv/ar5iv) or, where marked, from the repo README.
+#     Values marked "derived" are 100 - reported error, written as accuracy because the code prints accuracy.
+#   - pattern is given only where the print/format string was read in the source file at the stated path.
+#     Print order across epochs (which match is "last") was NOT verified; runs were NOT executed.
+#   - Hardware fit (GTX 1650 4 GB, <= ~1 GPU-h) is an estimate, not a measurement. "scaled" = the full
+#     protocol does not fit the budget; expected outcome partial, not fail (ADR-0003).
+#   - source: researchenvbench entries keep REB's pinned commit in `commit:`. REB measures environment
+#     setup (C0-C5), not paper claims, so most of them have no runnable claim: they count for L0-L3 and for
+#     direct comparison with REB, not for L5. This deviates from the "numeric claim" inclusion criterion
+#     and must be logged in "Отклонения от протокола".
+#   - data: kinds used: torchvision {name, root} and url {url, dest}; dest/root are relative to workdir.
+#     They are downloaded by the data preparation step (src/reprolab/agents/data_prep.py) before offline runs.
+#   - Patterns contain no backslashes on purpose: the line parser unescapes backslashes in "..." strings.
+version: 1
+hardware: {gpu: "GTX 1650", vram_gb: 4}
+
+selected:
+  # ---------------- pilot (copied from reprolab-mini.yaml; per protocol excluded from final stats) ----------------
+  - id: gcn
+    source: pilot
+    repo: https://github.com/tkipf/gcn
+    license: MIT
+    paper: {title: "Semi-Supervised Classification with Graph Convolutional Networks", arxiv: "1609.02907"}
+    role: repair
+    known_pins: ["tensorflow==1.15.4", "numpy==1.15.4", "scipy==1.1.0", "networkx==2.2"]
+    known_issues: ["TF 1.15 requires Python <= 3.7", "imports scipy.sparse.linalg.eigen.arpack (removed in modern SciPy)"]
+    command: ["python", "train.py", "--dataset", "cora"]
+    workdir: gcn
+    dataset: Cora (bundled)
+    claims:
+      - {id: gcn_cora, metric: test_accuracy, value: 81.5, unit: "%", source: "Table 2", pattern: "Test set results:.*accuracy= ([0-9.]+)", scale: 100}
+      - {id: gcn_citeseer, metric: test_accuracy, value: 70.3, unit: "%", source: "Table 2"}
+      - {id: gcn_pubmed, metric: test_accuracy, value: 79.0, unit: "%", source: "Table 2"}
+
+  - id: dgi
+    source: pilot
+    repo: https://github.com/PetarV-/DGI
+    license: MIT
+    paper: {title: "Deep Graph Infomax", arxiv: "1809.10341"}
+    role: repair
+    known_pins: []
+    known_issues: ["no dependency file: torch version must be inferred", "imports scipy...eigen.arpack"]
+    command: ["python", "execute.py"]
+    dataset: Cora (bundled)
+    claims:
+      - {id: dgi_cora, metric: test_accuracy, value: 82.3, std: 0.6, unit: "%", source: "Table 2", pattern: "Average accuracy: tensor..([0-9.]+)", scale: 100}
+
+  - id: sgc
+    source: pilot
+    repo: https://github.com/Tiiiger/SGC
+    license: MIT
+    paper: {title: "Simplifying Graph Convolutional Networks", arxiv: "1902.07153"}
+    role: repair-light
+    known_pins: ["networkx==1.11", "hyperopt==0.1.1"]
+    command: ["python", "citation.py", "--dataset", "cora", "--tuned"]
+    workdir: "."
+    dataset: Cora/Citeseer/Pubmed (bundled)
+    claims:
+      - {id: sgc_cora, metric: test_accuracy, value: 81.0, std: 0.0, unit: "%", source: "Table 2", pattern: "Test Accuracy: ([0-9.]+)", scale: 100}
+      - {id: sgc_citeseer, metric: test_accuracy, value: 71.9, std: 0.1, unit: "%", source: "Table 2"}
+      - {id: sgc_pubmed, metric: test_accuracy, value: 78.9, std: 0.0, unit: "%", source: "Table 2"}
+
+  - id: airbench
+    source: pilot
+    repo: https://github.com/KellerJordan/cifar10-airbench
+    license: MIT
+    paper: {title: "94% on CIFAR-10 in 3.29 Seconds on a Single GPU", arxiv: "2404.00498"}
+    role: control
+    known_pins: []
+    known_issues: ["fp16 + .cuda(): needs GPU; GTX 1650 has no tensor cores (unverified speed)"]
+    command: ["python", "legacy/airbench94.py"]
+    dataset: CIFAR-10 (torchvision download)
+    data:
+      - {kind: torchvision, name: CIFAR10, root: cifar10, split: both}
+    claims:
+      # тот же скрипт печатает строку `eval` после каждого из 25 прогонов и `Mean:` в конце;
+      # на слабом GPU лимит кончается раньше, поэтому берём tta_val_acc последнего полного прогона
+      - {id: airbench94_acc, metric: test_accuracy, value: 94.01, unit: "%", source: "abstract/text (mean of 25 runs)", pattern: '\|\s*eval\s*\|\s*[0-9.]+\s*\|\s*[0-9.]+\s*\|\s*[0-9.]+\s*\|\s*([0-9.]+)\s*\|', scale: 100}
+
+  - id: forward_forward
+    source: pilot
+    repo: https://github.com/loeweX/Forward-Forward
+    license: MIT
+    paper: {title: "The Forward-Forward Algorithm", arxiv: "2212.13345"}
+    role: control
+    reimplementation: true
+    known_pins: ["python=3.8", "pytorch=1.11", "cudatoolkit=11.3"]
+    known_issues: ["config final_test must be True to report test error"]
+    # hydra override, код авторов не меняется: без него печатается только val, не test
+    command: ["python", "-m", "main", "training.final_test=True"]
+    dataset: MNIST (torchvision download)
+    data:
+      - {kind: torchvision, name: MNIST, root: datasets, split: both}
+    claims:
+      # статья: test error 1.36% -> сравниваем точность 100 - 1.36 (scale умеет только умножать)
+      - {id: ff_mnist_acc, metric: test_accuracy, value: 98.64, unit: "%", source: "Sec. 3.3: 1.36% test error (table vs text unverified)", pattern: '^test\s.*classification_accuracy: ([0-9.]+)', scale: 100}
+
+  # ---------------- ResearchEnvBench subset (1 GPU / CPU feasible) ----------------
+  - id: depth_anything_v2
+    source: researchenvbench
+    repo: https://github.com/DepthAnything/Depth-Anything-V2
+    commit: e5a2732d3ea2cddc081d7bfd708fc0bf09f812f1
+    license: "Apache-2.0 (vits weights Apache-2.0; vitb/vitl weights CC-BY-NC-4.0)"
+    paper: {title: "Depth Anything V2", arxiv: "2406.09414"}
+    role: control
+    reb: {cpu: yes, single_gpu: yes, multi_gpu: no}
+    known_pins: []
+    known_issues: ["checkpoint not in repo: must be prefetched to checkpoints/", "repo LICENSE type not read directly (README states weight licenses)", "paper metrics need KITTI/NYU/DA-2K: no runnable claim"]
+    command: ["python", "run.py", "--encoder", "vits", "--img-path", "assets/examples", "--outdir", "depth_vis"]
+    workdir: "."
+    dataset: assets/examples (bundled images)
+    data: [{kind: url, url: "https://huggingface.co/depth-anything/Depth-Anything-V2-Small/resolve/main/depth_anything_v2_vits.pth", dest: "checkpoints/depth_anything_v2_vits.pth"}]
+    claims: []
+
+  - id: depth_anything
+    source: researchenvbench
+    repo: https://github.com/LiheYoung/Depth-Anything
+    commit: 1d03336771fe09c5398ffdd211441e33941a97dc
+    license: Apache-2.0
+    paper: {title: "Depth Anything: Unleashing the Power of Large-Scale Unlabeled Data", arxiv: "2401.10891"}
+    role: control
+    reb: {cpu: yes, single_gpu: yes, multi_gpu: no}
+    known_pins: []
+    known_issues: ["run.py loads DepthAnything.from_pretrained('LiheYoung/depth_anything_{encoder}14') from HF Hub at runtime: needs prefetch into HF cache (no url/dest hint possible)", "default encoder is vitl: pass --encoder vits for 4 GB", "no runnable claim (eval sets not bundled)"]
+    command: ["python", "run.py", "--encoder", "vits", "--img-path", "assets/examples", "--outdir", "vis_depth"]
+    workdir: "."
+    dataset: assets/examples (bundled images)
+    claims: []
+
+  - id: sensevoice
+    source: researchenvbench
+    repo: https://github.com/FunAudioLLM/SenseVoice
+    commit: 1a90d46cb933ef9e213b7d90292b9301b3e20f40
+    license: "MIT (code); weights under FunASR model license"
+    paper: {title: "FunAudioLLM: Voice Understanding and Generation Foundation Models for Natural Interaction Between Humans and LLMs", arxiv: "2407.04051"}
+    role: control
+    reb: {cpu: yes, single_gpu: yes, multi_gpu: yes}
+    known_pins: []
+    known_issues: ["demo1.py downloads iic/SenseVoiceSmall from ModelScope at runtime and reads <model_path>/example/en.mp3", "demo1.py hard-codes device cuda:0", "no runnable WER claim (eval sets not bundled)"]
+    command: ["python", "demo1.py"]
+    workdir: "."
+    dataset: example audio shipped with the downloaded model
+    claims: []
+
+  - id: lettucedetect
+    source: researchenvbench
+    repo: https://github.com/KRLabsOrg/LettuceDetect
+    commit: b302fdb8568f257615d1c4a9d2d2ee69e11c5b72
+    license: MIT
+    paper: {title: "LettuceDetect: A Hallucination Detection Framework for RAG Applications", arxiv: "2502.17125"}
+    role: control
+    reb: {cpu: yes, single_gpu: yes, multi_gpu: no}
+    known_pins: []
+    known_issues: ["claim is for the large model; evaluation uses released weights (HF Hub id passed as --model_path, works via from_pretrained per code reading, not run)", "print_metrics prints F1 for several classes; hallucinated-class line is '  F1: {:.4f}' but order vs other F1 lines unverified -> pattern omitted", "RAGTruth must be preprocessed: lettucedetect/preprocess/preprocess_ragtruth.py"]
+    command: ["bash", "-c", "python lettucedetect/preprocess/preprocess_ragtruth.py --input_dir data/ragtruth --output_dir data/ragtruth && python scripts/evaluate.py --model_path KRLabsOrg/lettucedect-large-modernbert-en-v1 --data_path data/ragtruth/ragtruth_data.json --evaluation_type example_level"]
+    workdir: "."
+    dataset: "RAGTruth (GitHub raw, ~36 MB)"
+    data: [{kind: url, url: "https://raw.githubusercontent.com/ParticleMedia/RAGTruth/main/dataset/response.jsonl", dest: "data/ragtruth/response.jsonl"}, {kind: url, url: "https://raw.githubusercontent.com/ParticleMedia/RAGTruth/main/dataset/source_info.jsonl", dest: "data/ragtruth/source_info.jsonl"}]
+    claims:
+      - {id: lettuce_large_example_f1, metric: example_f1, value: 79.22, unit: "%", source: "abstract (large model)"}
+
+  - id: rllm_gcn
+    source: researchenvbench
+    repo: https://github.com/rllm-team/rllm
+    commit: 0c0e4ec9b158318d72a09d810c060e0c9529c074
+    license: MIT
+    paper: {title: "rLLM: Relational Table Learning with LLMs", arxiv: "2407.20157"}
+    role: control
+    reimplementation: true
+    reb: {cpu: yes, single_gpu: yes, multi_gpu: no}
+    known_pins: []
+    known_issues: ["claim is GCN's (1609.02907 Table 2), reproduced by rllm's examples/gcn.py which quotes 0.815 in its header", "PlanetoidDataset downloads Cora at runtime into <repo>/data: source URL not read -> no data hint"]
+    command: ["python", "examples/gcn.py", "--dataset", "cora"]
+    workdir: "."
+    dataset: Cora (runtime download by rllm PlanetoidDataset)
+    claims:
+      - {id: rllm_gcn_cora, metric: test_accuracy, value: 81.5, unit: "%", source: "1609.02907 Table 2 (quoted in examples/gcn.py)", pattern: "Test [A-Za-z]+ at best Val: ([0-9.]+)", scale: 100}
+
+  - id: socialed
+    source: researchenvbench
+    repo: https://github.com/RingBDStack/SocialED
+    commit: 660e9d84b114a4084a3972cc00b1451c11c87f67
+    license: BSD-2-Clause
+    paper: {title: "SocialED: A Python Library for Social Event Detection", arxiv: ""}
+    role: control
+    reb: {cpu: yes, single_gpu: yes, multi_gpu: yes}
+    known_pins: ["torch>=2.3.0", "torch_geometric>=2.5.3", "dgl>=0.6.0"]
+    known_issues: ["no arXiv id found on README (published APWeb-WAIM 2025, DOI 10.1007/978-981-95-5722-6_22)", "dgl wheels lag behind torch releases (likely ABI)", "datasets come from a separate repo (ChenBeici/SocialED_datasets): download mechanism not read", "library without a single numeric claim"]
+    command: ["python", "-m", "pytest", "-q", "SocialED/tests"]
+    workdir: "."
+    dataset: Event2012 etc. (separate repo)
+    claims: []
+
+  - id: ml_mdm
+    source: researchenvbench
+    repo: https://github.com/apple/ml-mdm
+    commit: dfa4718be3e327d8f7b46a2ab9f6c1c28e2f3ce0
+    license: MIT
+    paper: {title: "Matryoshka Diffusion Models", arxiv: "2310.15111"}
+    role: control
+    reb: {cpu: yes, single_gpu: yes, multi_gpu: yes}
+    known_pins: ["python 3.9/3.10 tested"]
+    known_issues: ["at the pinned commit the package lives in ml-mdm/ (plus ml-mdm-matryoshka/), README describes the old flat layout", "pytest default runs CPU-only tests (gpu marker excluded)", "FID claims need CC12M/COCO + 8 GPUs: no runnable claim"]
+    command: ["python", "-m", "pytest", "-q"]
+    workdir: ml-mdm
+    dataset: tests/test_files (bundled dummy)
+    claims: []
+
+  - id: clearervoice
+    source: researchenvbench
+    repo: https://github.com/modelscope/ClearerVoice-Studio
+    commit: 6b3774dc79c46ae8bed2a4fa5f706f0ac8c75c61
+    license: Apache-2.0
+    paper: {title: "ClearerVoice-Studio (toolkit paper)", arxiv: "2506.19398"}
+    role: control
+    reb: {cpu: yes, single_gpu: yes, multi_gpu: yes}
+    known_pins: []
+    known_issues: ["checkpoints downloaded from HF/ModelScope at runtime (not verified which)", "demo.py contents not read: input files assumed in clearvoice/samples", "no runnable claim"]
+    command: ["python", "demo.py"]
+    workdir: clearvoice
+    dataset: clearvoice/samples (bundled)
+    claims: []
+
+  - id: texo
+    source: researchenvbench
+    repo: https://github.com/alephpi/Texo
+    commit: a462c537a9726545d2bcfb639c9f99224d1e36c2
+    license: AGPL-3.0
+    paper: {title: "Texo technical report", arxiv: "2602.17189"}
+    role: control
+    reb: {cpu: yes, single_gpu: yes, multi_gpu: yes}
+    known_pins: ["uv.lock present"]
+    known_issues: ["inference entrypoint is demo.ipynb; no documented eval script", "training needs 16-46 GB VRAM per README: claims (UniMERNet-Test BLEU, README table) not runnable", "weights via scripts/python/hf_hub.py pull (HF Hub)"]
+    command: ["python", "scripts/python/hf_hub.py", "pull"]
+    workdir: "."
+    dataset: "UniMER-Test (HF, not prefetched)"
+    claims: []
+
+  - id: f5_tts
+    source: researchenvbench
+    repo: https://github.com/SWivid/F5-TTS
+    commit: 27e20fcf39fbce3f187a61d4a3e92065d2d9b947
+    license: "MIT (code); pretrained weights CC-BY-NC"
+    paper: {title: "F5-TTS: A Fairytaler that Fakes Fluent and Faithful Speech with Flow Matching", arxiv: "2410.06885"}
+    role: control
+    reb: {cpu: yes, single_gpu: yes, multi_gpu: yes}
+    known_pins: []
+    known_issues: ["f5-tts_infer-cli without args uses the default TOML config and downloads F5TTS weights + vocoder from HF at runtime", "VRAM need on 4 GB not stated", "WER/SIM claims need LibriSpeech-PC + ASR/speaker models: not runnable"]
+    command: ["f5-tts_infer-cli"]
+    workdir: "."
+    dataset: bundled reference audio (default config)
+    claims: []
+
+  - id: yomitoku
+    source: researchenvbench
+    repo: https://github.com/kotaro-kinoshita/yomitoku
+    commit: f68b55702cf5712524ff4a7b4665ebde622132ca
+    license: CC-BY-NC-SA-4.0
+    paper: {title: "", arxiv: ""}
+    role: control
+    reb: {cpu: yes, single_gpu: yes, multi_gpu: no}
+    known_pins: ["uv.lock present", ".python-version present"]
+    known_issues: ["no paper / no claim: env-only entry", "tests may download HF weights (not verified)", "default device cuda; --device cpu --lite recommended on CPU"]
+    command: ["python", "-m", "pytest", "-q"]
+    workdir: "."
+    dataset: none
+    claims: []
+
+  - id: kvpress
+    source: researchenvbench
+    repo: https://github.com/NVIDIA/kvpress
+    commit: ef2a1ca5f81bec64a382e5bb66d5a77d4af853f2
+    license: Apache-2.0
+    paper: {title: "Expected Attention: KV-cache Compression by Estimating Attention from Future Queries Distribution", arxiv: "2510.00636"}
+    role: control
+    reb: {cpu: yes, single_gpu: yes, multi_gpu: yes}
+    known_pins: []
+    known_issues: ["paper/README results use 8B models: not runnable on 4 GB -> env-only", "flash-attn extra optional (sm75 not supported by flash-attn 2)", "tests may download small HF models (not verified)"]
+    command: ["python", "-m", "pytest", "-q", "tests"]
+    workdir: "."
+    dataset: none
+    claims: []
+
+  # ---------------- classic paper repos ----------------
+  - id: gat
+    source: classic
+    repo: https://github.com/PetarV-/GAT
+    license: MIT
+    last_commit: 2021
+    paper: {title: "Graph Attention Networks", arxiv: "1710.10903"}
+    role: repair
+    known_pins: ["python 3.5.2", "tensorflow-gpu==1.6.0", "numpy==1.14.1", "scipy==1.0.0", "networkx==2.1", "CUDA 9.0 / cuDNN 7"]
+    known_issues: ["no dependency file (versions only in README)", "TF1 wheels need Python <= 3.7", "paper reports mean of 100 runs; one run varies", "nb_epochs=100000 with patience=100 early stopping"]
+    command: ["python", "execute_cora.py"]
+    workdir: "."
+    dataset: "Cora (bundled, data/)"
+    claims:
+      - {id: gat_cora, metric: test_accuracy, value: 83.0, std: 0.7, unit: "%", source: "Table 2", pattern: "Test accuracy: ([0-9.]+)", scale: 100}
+
+  - id: gae
+    source: classic
+    repo: https://github.com/tkipf/gae
+    license: MIT
+    last_commit: 2020
+    paper: {title: "Variational Graph Auto-Encoders", arxiv: "1611.07308"}
+    role: repair
+    known_pins: ["python 2.7 (README)", "tensorflow>=1.0"]
+    known_issues: ["TF1 APIs (tf.app.flags, sparse_placeholder, Session)", "train.py imports `gae.*`: package must be installed (setup.py) or run with repo root on PYTHONPATH", "paper: mean of 10 runs"]
+    command: ["python", "train.py"]
+    workdir: gae
+    dataset: "Cora (bundled, gae/data/)"
+    claims:
+      - {id: gae_cora_auc, metric: test_auc, value: 91.0, std: 0.02, unit: "%", source: "Table 1 (GAE, with features)", pattern: "Test ROC score: ([0-9.]+)", scale: 100}
+      - {id: gae_cora_ap, metric: test_ap, value: 92.0, std: 0.03, unit: "%", source: "Table 1 (GAE, with features)", pattern: "Test AP score: ([0-9.]+)", scale: 100}
+
+  - id: rgcn
+    source: classic
+    repo: https://github.com/tkipf/relational-gcn
+    license: MIT
+    last_commit: 2019
+    paper: {title: "Modeling Relational Data with Graph Convolutional Networks", arxiv: "1703.06103"}
+    role: repair
+    known_pins: ["Theano==0.9.0", "keras==1.2.1", "pandas", "rdflib"]
+    known_issues: ["keras>=2.0 explicitly unsupported (breaks Theano sparse API)", "Theano backend, GPU disabled per README", "data from Dropbox links (DATA risk)", "package install (setup.py) expected before run", "paper: mean of 10 runs; ar5iv numbers the table as Table 7"]
+    command: ["bash", "-c", "python prepare_dataset.py -d aifb && python train.py -d aifb --bases 0 --hidden 16 --l2norm 0. --testing"]
+    workdir: rgcn
+    dataset: AIFB (runtime download)
+    data: [{kind: url, url: "https://www.dropbox.com/s/fkvgvkygo2gf28k/aifb_stripped.nt.gz?dl=1", dest: "data/aifb/aifb_stripped.nt.gz"}]
+    claims:
+      - {id: rgcn_aifb, metric: test_accuracy, value: 95.83, std: 0.62, unit: "%", source: "entity classification table", pattern: "Test set results:.*accuracy= ([0-9.]+)", scale: 100}
+
+  - id: planetoid
+    source: classic
+    repo: https://github.com/kimiyoung/planetoid
+    license: MIT
+    last_commit: 2020
+    paper: {title: "Revisiting Semi-Supervised Learning with Graph Embeddings", arxiv: "1603.08861"}
+    role: repair-hard
+    known_pins: ["python 2 (cPickle, print statement)", "Theano + Lasagne (versions not stated)"]
+    known_issues: ["Python 2 only", "no dependency file", "training loop has no visible stop condition: expect budget timeout -> partial", "prints `iter_cnt accu max_accu` per step; pattern takes max_accu"]
+    command: ["python", "test_trans.py"]
+    workdir: "."
+    dataset: "Citeseer (bundled, data/)"
+    claims:
+      - {id: planetoid_t_citeseer, metric: test_accuracy, value: 62.9, unit: "%", source: "Table 3 (Planetoid-T)", pattern: "[0-9]+ 0[.][0-9]+ (0[.][0-9]+)", scale: 100}
+
+  - id: tcn_seqmnist
+    source: classic
+    repo: https://github.com/locuslab/TCN
+    license: MIT
+    last_commit: 2022
+    paper: {title: "An Empirical Evaluation of Generic Convolutional and Recurrent Networks for Sequence Modeling", arxiv: "1803.01271"}
+    role: repair-light
+    known_pins: ["PyTorch >= 1.0 (README; >1.3 recommended)"]
+    known_issues: ["no dependency file", "deprecated APIs: Variable(volatile=True), size_average=False", "imports TCN.mnist_pixel.*: needs repo root on sys.path", "accuracy printed as rounded integer %; pattern reads correct-count /10000 instead"]
+    command: ["python", "pmnist_test.py"]
+    workdir: TCN/mnist_pixel
+    dataset: MNIST (torchvision download)
+    data: [{kind: torchvision, name: MNIST, root: "./data/mnist"}]
+    claims:
+      - {id: tcn_seq_mnist, metric: test_accuracy, value: 99.0, unit: "%", source: "Table 1 (Seq. MNIST)", pattern: "Accuracy: ([0-9]+)/10000", scale: 0.01}
+
+  - id: awd_lstm
+    source: classic
+    repo: https://github.com/salesforce/awd-lstm-lm
+    license: BSD-3-Clause
+    last_commit: 2022
+    archived: true
+    paper: {title: "Regularizing and Optimizing LSTM Language Models", arxiv: "1708.02182"}
+    role: repair
+    known_pins: ["python 3", "pytorch==0.4"]
+    known_issues: ["PyTorch 0.4 required by README", "torch.load of whole objects breaks on torch>=2.6 (weights_only)", "paper: 750 epochs, README command: 500 -> scaled, expect partial", "data tgz must be extracted: simple-examples/data/ptb.*.txt -> data/penn/{train,valid,test}.txt (getdata.sh)"]
+    command: ["python", "main.py", "--batch_size", "20", "--data", "data/penn", "--dropouti", "0.4", "--dropouth", "0.25", "--seed", "141", "--epoch", "500", "--save", "PTB.pt"]
+    workdir: "."
+    dataset: Penn Treebank (Mikolov simple-examples)
+    data: [{kind: url, url: "http://www.fit.vutbr.cz/~imikolov/rnnlm/simple-examples.tgz", dest: "data/simple-examples.tgz"}]
+    scaled: true
+    claims:
+      - {id: awd_ptb_test_ppl, metric: test_perplexity, value: 58.8, unit: "ppl", source: "Table 4 (- fine-tuning row)", pattern: "test ppl +([0-9.]+)", scale: 1}
+
+  - id: resnet_cifar
+    source: classic
+    repo: https://github.com/akamaster/pytorch_resnet_cifar10
+    license: BSD-2-Clause
+    last_commit: 2024
+    paper: {title: "Deep Residual Learning for Image Recognition", arxiv: "1512.03385"}
+    role: control
+    reimplementation: true
+    known_pins: []
+    known_issues: ["no dependency file", "200 epochs ResNet-20 on GTX 1650: ~1-2 h estimate -> may be scaled", "validate() prints Prec@1 every epoch: last match = final epoch, not best"]
+    command: ["python", "trainer.py", "--arch=resnet20", "--save-dir=save_resnet20"]
+    workdir: "."
+    dataset: CIFAR-10 (torchvision download)
+    data: [{kind: torchvision, name: CIFAR10, root: "./data"}]
+    claims:
+      - {id: resnet20_cifar10, metric: test_accuracy, value: 91.25, unit: "%", source: "Table 6 (8.75% error, derived)", pattern: " [*] Prec@1 ([0-9.]+)", scale: 1}
+
+  - id: cutout
+    source: classic
+    repo: https://github.com/uoguelph-mlrg/Cutout
+    license: ECL-2.0
+    last_commit: 2020
+    paper: {title: "Improved Regularization of Convolutional Neural Networks with Cutout", arxiv: "1708.04552"}
+    role: repair-light
+    known_pins: ["pytorch==0.4.0", "tqdm"]
+    known_issues: ["no dependency file", "scheduler.step(epoch) legacy call", "200 epochs ResNet-18 on GTX 1650 >> 1 h -> scaled, expect partial", "paper: mean of 5 runs", "test_acc assumed to be a fraction (printed %.3f)"]
+    command: ["python", "train.py", "--dataset", "cifar10", "--model", "resnet18", "--data_augmentation", "--cutout", "--length", "16"]
+    workdir: "."
+    dataset: CIFAR-10 (torchvision download)
+    data: [{kind: torchvision, name: CIFAR10, root: "data/"}]
+    scaled: true
+    claims:
+      - {id: cutout_resnet18_c10, metric: test_accuracy, value: 96.01, unit: "%", source: "Table 1 (3.99 +- 0.13% error, derived)", pattern: "test_acc: ([0-9.]+)", scale: 100}
+
+  - id: odenet_mnist
+    source: classic
+    repo: https://github.com/rtqichen/torchdiffeq
+    license: MIT
+    last_commit: 2025
+    paper: {title: "Neural Ordinary Differential Equations", arxiv: "1806.07366"}
+    role: control
+    known_pins: []
+    known_issues: ["example imports torchdiffeq: package must be installed (setup.py) since script dir is examples/", "160 epochs of ODE solver on GTX 1650 >> 1 h -> scaled, expect partial", "Test Acc printed per epoch: last match = final epoch"]
+    command: ["python", "examples/odenet_mnist.py", "--network", "odenet"]
+    workdir: "."
+    dataset: MNIST (torchvision download)
+    data: [{kind: torchvision, name: MNIST, root: ".data/mnist"}]
+    scaled: true
+    claims:
+      - {id: odenet_mnist_acc, metric: test_accuracy, value: 99.58, unit: "%", source: "Table 1 (0.42% error, derived)", pattern: "Test Acc ([0-9.]+)", scale: 100}
+
+  - id: dropout_uncertainty
+    source: classic
+    repo: https://github.com/yaringal/DropoutUncertaintyExps
+    license: "BSD-2-Clause; Yarin Gal contributions CC-BY-NC-4.0"
+    last_commit: 2022
+    paper: {title: "Dropout as a Bayesian Approximation: Representing Model Uncertainty in Deep Learning", arxiv: "1506.02142"}
+    role: repair-hard
+    known_pins: ["Theano==0.8.2", "Keras==2.2.0"]
+    known_issues: ["metrics are written to UCI_Datasets/<dir>/results/log_*.txt, not stdout -> no pattern (claim not_run unless runner reads files)", "repo switched to grid search: README 'paper' column shows Boston RMSE 2.83 +- 0.17 vs ar5iv Table 1 2.97 +- 0.19 (version mismatch)", "20 splits x grid search: runtime unverified", "THEANO_FLAGS device=gpu (old Theano GPU backend)"]
+    command: ["python", "experiment.py", "--dir", "bostonHousing", "--epochx", "500", "--hidden", "1"]
+    workdir: "."
+    dataset: "UCI Boston Housing (bundled, UCI_Datasets/)"
+    claims:
+      - {id: mcdropout_boston_rmse, metric: test_rmse, value: 2.97, std: 0.19, unit: "", source: "Table 1 (arXiv/ar5iv)"}
+
+  - id: ncf
+    source: classic
+    repo: https://github.com/hexiangnan/neural_collaborative_filtering
+    license: Apache-2.0
+    last_commit: 2022
+    paper: {title: "Neural Collaborative Filtering", arxiv: "1708.05031"}
+    role: repair-hard
+    known_pins: ["Keras==1.0.7", "Theano==0.8.0"]
+    known_issues: ["Python 2 only constructs (xrange, dict.has_key, int division)", "Keras 1 APIs (initializations, Merge, merge)", "Dockerfile present (author env)"]
+    command: ["python", "NeuMF.py", "--dataset", "ml-1m", "--epochs", "20", "--batch_size", "256", "--num_factors", "8", "--layers", "[64,32,16,8]", "--reg_mf", "0", "--reg_layers", "[0,0,0,0]", "--num_neg", "4", "--lr", "0.001", "--learner", "adam", "--verbose", "1", "--out", "1"]
+    workdir: "."
+    dataset: "MovieLens-1M (bundled, Data/)"
+    claims:
+      - {id: neumf_ml1m_hr10, metric: hr_at_10, value: 0.688, unit: "", source: "Table 2 (NeuMF w/o pre-training, factors 8)", pattern: "End. Best Iteration [0-9]+: +HR = ([0-9.]+)", scale: 1}
+      - {id: neumf_ml1m_ndcg10, metric: ndcg_at_10, value: 0.410, unit: "", source: "Table 2 (NeuMF w/o pre-training, factors 8)", pattern: "End. Best Iteration [0-9]+: +HR = [0-9.]+, NDCG = ([0-9.]+)", scale: 1}
+
+  - id: capsnet
+    source: classic
+    repo: https://github.com/XifengGuo/CapsNet-Keras
+    license: MIT
+    last_commit: 2020
+    paper: {title: "Dynamic Routing Between Capsules", arxiv: "1710.09829"}
+    role: repair
+    reimplementation: true
+    known_pins: ["keras==2.0.7", "tensorflow-gpu==1.2"]
+    known_issues: ["README: other Keras versions break K.batch_dot; tf2.2 branch exists", "train mode prints only Keras logs; test accuracy printed in -t mode -> two-step command", "reimplementation reports 0.34% avg error vs paper 0.25%", "50 epochs ~100 s/epoch on GTX 1070 per README -> likely scaled on GTX 1650", "MNIST via keras.datasets (cached under ~/.keras/datasets)"]
+    command: ["bash", "-c", "python capsulenet.py && python capsulenet.py -t -w result/trained_model.h5"]
+    workdir: "."
+    dataset: MNIST (keras.datasets download)
+    data: [{kind: url, url: "https://storage.googleapis.com/tensorflow/tf-keras-datasets/mnist.npz", dest: "~/.keras/datasets/mnist.npz"}]
+    scaled: true
+    claims:
+      - {id: capsnet_mnist_acc, metric: test_accuracy, value: 99.75, unit: "%", source: "Table 1 (0.25 +- 0.005% error, 3 routings + recon, derived)", pattern: "Test acc: ([0-9.]+)", scale: 100}
+
+  - id: pygcn
+    source: classic
+    repo: https://github.com/tkipf/pygcn
+    license: MIT
+    last_commit: 2020
+    paper: {title: "Semi-Supervised Classification with Graph Convolutional Networks", arxiv: "1609.02907"}
+    role: repair-light
+    reimplementation: true
+    known_pins: ["pytorch 0.4 or 0.5", "python 2.7 or 3.6"]
+    known_issues: ["README: 'not intended for reproduction of the results' (different data handling) -> mismatch expected; tests Validator fail vs partial (RQ4)", "train.py imports pygcn.*: install package (setup.py)"]
+    command: ["python", "train.py"]
+    workdir: pygcn
+    dataset: "Cora (bundled, data/cora)"
+    claims:
+      - {id: pygcn_cora, metric: test_accuracy, value: 81.5, unit: "%", source: "1609.02907 Table 2", pattern: "Test set results:.*accuracy= ([0-9.]+)", scale: 100}
+
+reserve:
+  - {id: tabm, repo: https://github.com/yandex-research/tabm, arxiv: "2410.24210", note: "clean uv.lock control; ~1 GB dataset"}
+  - {id: gin, repo: https://github.com/weihua916/powerful-gnns, arxiv: "1810.00826", note: "10-fold protocol hard to match"}
+  - {id: mixup, repo: https://github.com/facebookresearch/mixup-cifar10, arxiv: "1710.09412", note: "archived; license Other (non-commercial); 200 epochs"}
+  - {id: flaggems, repo: https://github.com/flagos-ai/FlagGems, note: "REB single-GPU only; Triton on sm75 unverified; no paper claim"}
+  - {id: vim, repo: https://github.com/hustvl/Vim, arxiv: "2401.09417", note: "REB; mamba/causal-conv1d CUDA builds (HW/TOOL stress); ImageNet for claims"}
+  - {id: sapiens, repo: https://github.com/facebookresearch/sapiens, arxiv: "2408.12569", note: "REB; 0.3B models may fit; heavy mm* deps"}
+  - {id: torchft, repo: https://github.com/meta-pytorch/torchft, note: "REB; CPU ok; no paper claim"}
+  - {id: lightly_train, repo: https://github.com/lightly-ai/lightly-train, note: "REB; CPU ok; no paper claim"}
+
+rejected:
+  - {repo: "REB: Auto1111SDK, T-GATE, NVlabs/Sana, hpcaitech/Open-Sora, huggingface/finetrainers", reason: "diffusion models: weights/VRAM beyond 4 GB or 1 GPU-h, no small claim"}
+  - {repo: "REB: GeeeekExplorer/nano-vllm, MoonshotAI/MoBA, feifeibear/long-context-attention, InternLM/InternEvo", reason: "flash-attn / Ampere+ kernels; GTX 1650 is sm75; REB: no CPU path"}
+  - {repo: "REB: LMCache/LMCache, sgl-project/SpecForge, thu-pacman/chitu, vllm-project/vllm-omni, yuanze-lin/Olympus, facebookresearch/large_concept_model", reason: "LLM serving/training stacks, multi-GB models"}
+  - {repo: "REB: FunAudioLLM/FunMusic, OpenBMB/VoxCPM, apple/ml-aim", reason: "REB marks no CPU support; large models"}
+  - {repo: "REB: metavoiceio/metavoice-src", reason: "1.2B TTS; VRAM need above 4 GB (not verified exactly)"}
+  - {repo: "REB: ZhengYinan-AIR/Diffusion-Planner", reason: "nuPlan dataset requires registration"}
+  - {repo: "REB: emidan19/deep-tempest", reason: "7 GB Dropbox dataset, GPL-3.0, CER claim only on SDR captures"}
+  - {repo: "REB: c2g-dev/city2graph", reason: "REB category NA_no_single_gpu"}
+  - {repo: "REB: ogkalu2/comic-translate, remsky/Kokoro-FastAPI, kyegomez/MultiModalMamba, kyegomez/VisionMamba, microsoft/renderformer", reason: "apps/wrappers without a paper claim, or no budget fit verified; lower priority than chosen 12"}
+  - {repo: https://github.com/chennnM/GCNII, reason: "no license file (GitHub API: none)"}
+  - {repo: https://github.com/qitianwu/SGFormer, reason: "Planetoid splits from Google Drive (manual download)"}
+  - {repo: https://github.com/williamleif/GraphSAGE, reason: "license Other; PPI/Reddit downloads"}
+  - {repo: https://github.com/charlesq34/pointnet, reason: "ModelNet40 host (shapenet.cs.stanford.edu) unreliable; not verified"}
+  - {repo: https://github.com/google-research/electra, reason: "GLUE download + checkpoint + TF1; claims are GLUE aggregates, setup too heavy for budget"}
+  - {repo: "Diego999/pyGAT, klicperajo/ppnp", reason: "not returned by GitHub repo search during compilation; not verified"}

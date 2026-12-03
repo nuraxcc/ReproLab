@@ -1,0 +1,20 @@
+{"ts": "2026-11-25T15:51:59.525+00:00", "run_id": "run-8fbbaadc", "agent": null, "event": "run_started", "data": {"repo_url": "https://github.com/PetarV-/DGI", "arxiv_id": null, "paper_path": null, "gpu_budget_hours": 2.0}}
+{"ts": "2026-11-25T15:51:59.525+00:00", "run_id": "run-8fbbaadc", "agent": "repo_analyzer", "event": "stage_started", "data": {}}
+{"ts": "2026-11-25T15:51:59.527+00:00", "run_id": "run-8fbbaadc", "agent": "repo_analyzer", "event": "clone_started", "data": {"url": "https://github.com/PetarV-/DGI", "target": "<HOME>\\Projects\\ReproLab\\workspace\\run-8fbbaadc\\repo"}}
+{"ts": "2026-11-25T15:52:01.109+00:00", "run_id": "run-8fbbaadc", "agent": "repo_analyzer", "event": "clone_finished", "data": {"url": "https://github.com/PetarV-/DGI", "commit": "61baf67d7052905c77bdeb28c22926f04e182362"}}
+{"ts": "2026-11-25T15:52:01.116+00:00", "run_id": "run-8fbbaadc", "agent": "repo_analyzer", "event": "deps_detected", "data": {"dependency_files": []}}
+{"ts": "2026-11-25T15:52:01.151+00:00", "run_id": "run-8fbbaadc", "agent": "repo_analyzer", "event": "framework_detected", "data": {"framework": "pytorch", "counts": {"pytorch": 7}, "files_scanned": 10, "skipped_unparsable": [], "truncated": false}}
+{"ts": "2026-11-25T15:52:01.157+00:00", "run_id": "run-8fbbaadc", "agent": "repo_analyzer", "event": "entrypoints_detected", "data": {"entrypoints": ["execute.py"], "readme_commands": []}}
+{"ts": "2026-11-25T15:52:01.158+00:00", "run_id": "run-8fbbaadc", "agent": "repo_analyzer", "event": "stage_completed", "data": {}}
+{"ts": "2026-11-25T15:52:01.158+00:00", "run_id": "run-8fbbaadc", "agent": "env_builder", "event": "stage_started", "data": {}}
+{"ts": "2026-11-25T15:52:02.058+00:00", "run_id": "run-8fbbaadc", "agent": "env_builder", "event": "requirements_parsed", "data": {"files": [], "requirements": [], "notes": []}}
+{"ts": "2026-11-25T15:52:02.076+00:00", "run_id": "run-8fbbaadc", "agent": "env_builder", "event": "requirements_inferred", "data": {"source": "imports", "requirements": ["networkx", "numpy", "scipy", "torch"], "python": null, "notes": []}}
+{"ts": "2026-11-25T15:52:02.077+00:00", "run_id": "run-8fbbaadc", "agent": "env_builder", "event": "python_resolved", "data": {"declared": null, "python_version": "3.11", "note": null}}
+{"ts": "2026-11-25T15:52:02.082+00:00", "run_id": "run-8fbbaadc", "agent": "env_builder", "event": "attempt_started", "data": {"number": 1, "python_version": "3.11", "requirements": ["networkx", "numpy", "scipy", "torch"]}}
+{"ts": "2026-11-25T16:55:52.534+00:00", "run_id": "run-8fbbaadc", "agent": "env_builder", "event": "env_ready", "data": {"number": 1, "image": "reprolab-env:run-8fbbaadc-a1", "lockfile": "workspace\\run-8fbbaadc\\build\\attempt-1\\requirements.lock", "python_version": "3.11", "duration_s": 3827.8}}
+{"ts": "2026-11-25T16:55:59.720+00:00", "run_id": "run-8fbbaadc", "agent": "env_builder", "event": "imports_checked", "data": {"ok": true, "modules": ["numpy", "scipy", "torch"], "failed": [], "notes": [], "stderr": null}}
+{"ts": "2026-11-25T16:55:59.722+00:00", "run_id": "run-8fbbaadc", "agent": "env_builder", "event": "stage_completed", "data": {}}
+{"ts": "2026-11-25T16:55:59.723+00:00", "run_id": "run-8fbbaadc", "agent": "paper_parser", "event": "stage_started", "data": {}}
+{"ts": "2026-11-25T16:55:59.723+00:00", "run_id": "run-8fbbaadc", "agent": "paper_parser", "event": "stage_failed", "data": {"error": "NotImplementedError: paper_parser is planned for M2"}}
+{"ts": "2026-11-25T16:55:59.725+00:00", "run_id": "run-8fbbaadc", "agent": "scorer", "event": "scored", "data": {"level": 2, "level5_partial": false, "env": 1.0, "exec": 0.0, "claims": 0.0, "total": 0.25}}
+{"ts": "2026-11-25T16:55:59.725+00:00", "run_id": "run-8fbbaadc", "agent": null, "event": "run_finished", "data": {"failed_stage": "paper_parser"}}

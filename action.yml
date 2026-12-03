@@ -1,0 +1,192 @@
+name: ReproLab check
+description: >-
+  Build a sandboxed Docker environment for an ML repository, run its experiment under a time
+  limit and compare the results with the paper's claims. Uploads report.html + trace.jsonl.
+author: ReproLab contributors
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  repo:
+    description: Path to the repository to check (relative to the workspace) or its https git URL.
+    required: false
+    default: "."
+  claims-file:
+    description: JSON claims file (see docs/INSTALL.md). Empty = benchmark list or no claims.
+    required: false
+    default: ""
+  mode:
+    description: "repair (default: fix the environment automatically) or naive (README baseline, 1 attempt)."
+    required: false
+    default: repair
+  time-limit:
+    description: Experiment wall-clock limit in seconds (max 7200).
+    required: false
+    default: "1800"
+  arxiv:
+    description: Optional arXiv id of the paper, e.g. 1902.07153.
+    required: false
+    default: ""
+  python-version:
+    description: Python used to run ReproLab itself (not the checked repository).
+    required: false
+    default: "3.12"
+  fail-on-error:
+    description: Fail the step when the reprolab CLI exits with a non-zero code.
+    required: false
+    default: "true"
+
+outputs:
+  run-id:
+    description: ReproLab run id (run-xxxxxxxx).
+    value: ${{ steps.run.outputs.run-id }}
+  level:
+    description: Highest reproducibility level reached (L0..L5, or none).
+    value: ${{ steps.summary.outputs.level }}
+  score:
+    description: Total score 0..1.
+    value: ${{ steps.summary.outputs.score }}
+  run-dir:
+    description: Directory with report.json, report.html and trace.jsonl.
+    value: ${{ steps.run.outputs.run-dir }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up uv
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      with:
+        enable-cache: false
+
+    - name: Install ReproLab (same ref as this action)
+      shell: bash
+      env:
+        RL_PY: ${{ inputs.python-version }}
+      run: |
+        set -euo pipefail
+        uv tool install --python "$RL_PY" "$GITHUB_ACTION_PATH"
+        reprolab version
+
+    - name: Check Docker
+      shell: bash
+      run: |
+        set -euo pipefail
+        if ! docker info >/dev/null 2>&1; then
+          echo "::error::Docker daemon is not available. Use a GitHub-hosted ubuntu runner or a self-hosted runner with Docker."
+          exit 1
+        fi
+
+    - name: Run ReproLab
+      id: run
+      shell: bash
+      # Inputs go through env vars, never interpolated into the script (no script injection).
+      env:
+        RL_REPO: ${{ inputs.repo }}
+        RL_CLAIMS: ${{ inputs.claims-file }}
+        RL_MODE: ${{ inputs.mode }}
+        RL_TIME_LIMIT: ${{ inputs.time-limit }}
+        RL_ARXIV: ${{ inputs.arxiv }}
+      run: |
+        set -uo pipefail
+        case "$RL_MODE" in repair|naive) ;; *) echo "::error::mode must be repair or naive"; exit 2;; esac
+        case "$RL_TIME_LIMIT" in ''|*[!0-9]*) echo "::error::time-limit must be an integer (seconds)"; exit 2;; esac
+
+        repo="$RL_REPO"
+        if [[ "$repo" != https://* ]]; then
+          repo="$(cd "$GITHUB_WORKSPACE" && realpath -e -- "$repo")" || { echo "::error::repo path not found: $RL_REPO"; exit 2; }
+        fi
+
+        out="$RUNNER_TEMP/reprolab-runs"
+        rm -rf "$out" && mkdir -p "$out"
+        args=(run --repo "$repo" --mode "$RL_MODE" --time-limit "$RL_TIME_LIMIT" --out "$out")
+        if [[ -n "$RL_CLAIMS" ]]; then
+          claims="$(cd "$GITHUB_WORKSPACE" && realpath -e -- "$RL_CLAIMS")" || { echo "::error::claims file not found: $RL_CLAIMS"; exit 2; }
+          args+=(--claims-file "$claims")
+        fi
+        if [[ -n "$RL_ARXIV" ]]; then
+          args+=(--arxiv "$RL_ARXIV")
+        fi
+
+        code=0
+        reprolab "${args[@]}" || code=$?
+
+        run_dir="$(find "$out" -mindepth 1 -maxdepth 1 -type d -name 'run-*' | head -n 1)"
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        echo "run-dir=$run_dir" >> "$GITHUB_OUTPUT"
+        echo "run-id=$(basename "${run_dir:-none}")" >> "$GITHUB_OUTPUT"
+        if [[ -z "$run_dir" ]]; then
+          echo "::error::reprolab produced no run directory (exit code $code)"
+          exit 1
+        fi
+
+    - name: Job summary
+      id: summary
+      if: always() && steps.run.outputs.run-dir != ''
+      shell: bash
+      env:
+        RL_RUN_DIR: ${{ steps.run.outputs.run-dir }}
+      run: |
+        set -euo pipefail
+        python3 - <<'PY'
+        import json, os, pathlib
+
+        run_dir = pathlib.Path(os.environ["RL_RUN_DIR"])
+        report = json.loads((run_dir / "report.json").read_text(encoding="utf-8"))
+        level = report.get("level_reached")
+        level_s = "none" if level is None else f"L{level}"
+        score = report.get("score", {}).get("total", 0.0)
+
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+            fh.write(f"level={level_s}\nscore={score:.2f}\n")
+
+        # значения частично из вывода чужого репо: экранируем markdown (ссылки, картинки, html)
+        md = str.maketrans({c: "\\" + c for c in "\\`*_{}[]()<>#!|~"})
+
+        def cell(v):
+            return "-" if v is None else " ".join(str(v).split())[:200].translate(md)
+
+        lines = [
+            "## ReproLab check",
+            "",
+            "| Run | Repository | Level | Score |",
+            "|---|---|---|---|",
+            f"| {cell(report.get('run_id'))} | {cell(report.get('repo_url'))} | **{level_s}** | **{score:.2f}** |",
+            "",
+        ]
+        if report.get("failed_stage"):
+            lines += [f"Stopped at {cell(report['failed_stage'])}: {cell(report.get('failure_reason'))}", ""]
+        checks = report.get("claim_checks") or []
+        if checks:
+            lines += ["| Claim | Paper | Reproduced | Tolerance | Status |", "|---|---|---|---|---|"]
+            for c in checks:
+                lines.append(
+                    f"| {cell(c.get('claim_id'))} | {cell(c.get('paper_value'))} | "
+                    f"{cell(c.get('reproduced_value'))} | {cell(c.get('tolerance'))} | {cell(c.get('status'))} |"
+                )
+            lines.append("")
+        lines.append("Full report: artifact `reprolab-<run id>` (report.html, trace.jsonl).")
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+        PY
+
+    - name: Upload report and trace
+      if: always() && steps.run.outputs.run-dir != ''
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: reprolab-${{ steps.run.outputs.run-id }}
+        path: |
+          ${{ steps.run.outputs.run-dir }}/report.html
+          ${{ steps.run.outputs.run-dir }}/report.json
+          ${{ steps.run.outputs.run-dir }}/trace.jsonl
+        if-no-files-found: warn
+        retention-days: 30
+
+    - name: Propagate exit code
+      if: inputs.fail-on-error == 'true' && steps.run.outputs.exit-code != '0'
+      shell: bash
+      env:
+        RL_CODE: ${{ steps.run.outputs.exit-code }}
+      run: |
+        echo "::error::reprolab exited with code $RL_CODE"
+        exit 1

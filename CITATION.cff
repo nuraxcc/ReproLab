@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use ReproLab in your research, please cite it as below."
+type: software
+title: ReproLab
+abstract: >-
+  Autonomous ML research reproduction: paper + repository -> sandboxed Docker run ->
+  claim-level reproducibility report.
+authors:
+  - name: ReproLab contributors
+version: 0.1.0
+license: MIT
+repository-code: "https://github.com/nuraxcc/ReproLab"
+url: "https://nuraxcc.github.io/ReproLab/"
+keywords:
+  - machine learning
+  - reproducibility
+  - docker
+  - research software

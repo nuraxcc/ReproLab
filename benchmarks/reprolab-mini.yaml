@@ -1,0 +1,91 @@
+# ReproLab-Mini — кандидаты для M1 (сборка среды до L2 + smoke) и далее полного воспроизведения.
+# Проверено по GitHub/arXiv 2026-11-25. Время на GTX 1650 — оценки, не замеры.
+# command/workdir — что запускает Experiment Runner; pattern (regex с одной группой) + scale —
+# как достать метрику claim из stdout. data — датасеты, которые ReproLab скачивает сам до прогона
+# (contract v2.1), потому что эксперимент идёт без сети. Claim может нести свой command/workdir
+# (другой --dataset): каждая уникальная команда запускается один раз, бюджет времени общий. Claims без pattern прогоном не покрываются (not_run).
+# role: repair — старые пины, ожидаем, что сборка падает и чинится; control — современный, должен собраться сразу.
+version: 0
+hardware: {gpu: "GTX 1650", vram_gb: 4}
+
+selected:
+  - id: gcn
+    repo: https://github.com/tkipf/gcn
+    license: MIT
+    paper: {title: "Semi-Supervised Classification with Graph Convolutional Networks", arxiv: "1609.02907"}
+    role: repair
+    known_pins: ["tensorflow==1.15.4", "numpy==1.15.4", "scipy==1.1.0", "networkx==2.2"]
+    known_issues: ["TF 1.15 requires Python <= 3.7", "imports scipy.sparse.linalg.eigen.arpack (removed in modern SciPy)"]
+    command: ["python", "train.py", "--dataset", "cora"]
+    workdir: gcn
+    dataset: Cora (bundled)
+    claims:
+      - {id: gcn_cora, metric: test_accuracy, value: 81.5, unit: "%", source: "Table 2", pattern: "Test set results:.*accuracy= ([0-9.]+)", scale: 100}
+      - {id: gcn_citeseer, metric: test_accuracy, value: 70.3, unit: "%", source: "Table 2", pattern: "Test set results:.*accuracy= ([0-9.]+)", scale: 100, command: ["python", "train.py", "--dataset", "citeseer"], workdir: gcn}
+      - {id: gcn_pubmed, metric: test_accuracy, value: 79.0, unit: "%", source: "Table 2", pattern: "Test set results:.*accuracy= ([0-9.]+)", scale: 100, command: ["python", "train.py", "--dataset", "pubmed"], workdir: gcn}
+
+  - id: dgi
+    repo: https://github.com/PetarV-/DGI
+    license: MIT
+    paper: {title: "Deep Graph Infomax", arxiv: "1809.10341"}
+    role: repair
+    known_pins: []
+    known_issues: ["no dependency file: torch version must be inferred", "imports scipy...eigen.arpack"]
+    command: ["python", "execute.py"]
+    dataset: Cora (bundled)
+    claims:
+      - {id: dgi_cora, metric: test_accuracy, value: 82.3, std: 0.6, unit: "%", source: "Table 2", pattern: "Average accuracy: tensor..([0-9.]+)", scale: 100}
+
+  - id: sgc
+    repo: https://github.com/Tiiiger/SGC
+    license: MIT
+    paper: {title: "Simplifying Graph Convolutional Networks", arxiv: "1902.07153"}
+    role: repair-light
+    known_pins: ["networkx==1.11", "hyperopt==0.1.1"]
+    command: ["python", "citation.py", "--dataset", "cora", "--tuned"]
+    workdir: "."
+    dataset: Cora/Citeseer/Pubmed (bundled)
+    claims:
+      - {id: sgc_cora, metric: test_accuracy, value: 81.0, std: 0.0, unit: "%", source: "Table 2", pattern: "Test Accuracy: ([0-9.]+)", scale: 100}
+      - {id: sgc_citeseer, metric: test_accuracy, value: 71.9, std: 0.1, unit: "%", source: "Table 2", pattern: "Test Accuracy: ([0-9.]+)", scale: 100, command: ["python", "citation.py", "--dataset", "citeseer", "--tuned"]}
+      - {id: sgc_pubmed, metric: test_accuracy, value: 78.9, std: 0.0, unit: "%", source: "Table 2", pattern: "Test Accuracy: ([0-9.]+)", scale: 100, command: ["python", "citation.py", "--dataset", "pubmed", "--tuned"]}
+
+  - id: airbench
+    repo: https://github.com/KellerJordan/cifar10-airbench
+    license: MIT
+    paper: {title: "94% on CIFAR-10 in 3.29 Seconds on a Single GPU", arxiv: "2404.00498"}
+    role: control
+    known_pins: []
+    known_issues: ["fp16 + .cuda(): needs GPU; GTX 1650 has no tensor cores (unverified speed)"]
+    command: ["python", "legacy/airbench94.py"]
+    dataset: CIFAR-10 (torchvision download)
+    # legacy/airbench94.py: CifarLoader('cifar10') -> torchvision.datasets.CIFAR10('cifar10', download=True)
+    data:
+      - {kind: torchvision, name: CIFAR10, root: cifar10, split: both}
+    claims:
+      # тот же скрипт печатает строку `eval` после каждого из 25 прогонов и `Mean:` в конце;
+      # на слабом GPU лимит кончается раньше, поэтому берём tta_val_acc последнего полного прогона
+      - {id: airbench94_acc, metric: test_accuracy, value: 94.01, unit: "%", source: "abstract/text (mean of 25 runs)", pattern: '\|\s*eval\s*\|\s*[0-9.]+\s*\|\s*[0-9.]+\s*\|\s*[0-9.]+\s*\|\s*([0-9.]+)\s*\|', scale: 100}
+
+  - id: forward_forward
+    repo: https://github.com/loeweX/Forward-Forward
+    license: MIT
+    paper: {title: "The Forward-Forward Algorithm", arxiv: "2212.13345"}
+    role: control
+    reimplementation: true
+    known_pins: ["python=3.8", "pytorch=1.11", "cudatoolkit=11.3"]
+    known_issues: ["config final_test must be True to report test error"]
+    # hydra override, код авторов не меняется: без него печатается только val, не test
+    command: ["python", "-m", "main", "training.final_test=True"]
+    dataset: MNIST (torchvision download)
+    # config.yaml input.path: datasets -> torchvision.datasets.MNIST(<cwd>/datasets, download=True)
+    data:
+      - {kind: torchvision, name: MNIST, root: datasets, split: both}
+    claims:
+      # статья: test error 1.36% -> сравниваем точность 100 - 1.36 (scale умеет только умножать)
+      - {id: ff_mnist_acc, metric: test_accuracy, value: 98.64, unit: "%", source: "Sec. 3.3: 1.36% test error (table vs text unverified)", pattern: '^test\s.*classification_accuracy: ([0-9.]+)', scale: 100}
+
+reserve:
+  - {id: tabm, repo: https://github.com/yandex-research/tabm, arxiv: "2410.24210", note: "clean uv.lock control; ~1 GB dataset"}
+  - {id: gat, repo: https://github.com/PetarV-/GAT, arxiv: "1710.10903", note: "TF1; paper reports mean of 100 runs"}
+  - {id: gin, repo: https://github.com/weihua916/powerful-gnns, arxiv: "1810.00826", note: "10-fold protocol hard to match"}

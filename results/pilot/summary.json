@@ -1,0 +1,344 @@
+{
+  "name": "pilot",
+  "generated_at": "2026-11-30T11:12:26+00:00",
+  "n_repos": 5,
+  "n_runs": 5,
+  "modes": [
+    "repair"
+  ],
+  "repos": [
+    {
+      "id": "airbench",
+      "paper": "94% on CIFAR-10 in 3.29 Seconds on a Single GPU",
+      "repo": "https://github.com/KellerJordan/cifar10-airbench",
+      "runs": {
+        "repair": {
+          "run_id": "run-60dbb342",
+          "run_dir": "runs/run-60dbb342",
+          "repo_url": "https://github.com/KellerJordan/cifar10-airbench",
+          "mode": "repair",
+          "mode_inferred": false,
+          "arxiv_id": "2404.00498",
+          "title": "94% on CIFAR-10 in 3.29 Seconds on a Single GPU",
+          "level": 0,
+          "level5_partial": false,
+          "level_label": "L0",
+          "finished": true,
+          "failed_stage": "env_builder",
+          "attempts": 1,
+          "fix_events": 0,
+          "fix_changes": 0,
+          "rule_fixes": 0,
+          "llm_fixes": 0,
+          "author_issues": 0,
+          "claims_passed": 0,
+          "claims_total": 1,
+          "duration_s": 1804.5,
+          "started": "2026-11-26T09:34:33.968+00:00",
+          "taxonomy": {
+            "codes": [
+              "MISS",
+              "INFRA"
+            ],
+            "first_blocking": "INFRA",
+            "terminal": "INFRA"
+          }
+        }
+      }
+    },
+    {
+      "id": "dgi",
+      "paper": "Deep Graph Infomax",
+      "repo": "https://github.com/PetarV-/DGI",
+      "runs": {
+        "repair": {
+          "run_id": "run-8fbbaadc",
+          "run_dir": "runs/run-8fbbaadc",
+          "repo_url": "https://github.com/PetarV-/DGI",
+          "mode": "repair",
+          "mode_inferred": true,
+          "arxiv_id": null,
+          "title": null,
+          "level": 2,
+          "level5_partial": false,
+          "level_label": "L2",
+          "finished": true,
+          "failed_stage": "paper_parser",
+          "attempts": 1,
+          "fix_events": 0,
+          "fix_changes": 0,
+          "rule_fixes": 0,
+          "llm_fixes": 0,
+          "author_issues": 0,
+          "claims_passed": 0,
+          "claims_total": 0,
+          "duration_s": 3840.2,
+          "started": "2026-11-25T15:51:59.525+00:00",
+          "taxonomy": {
+            "codes": [
+              "MISS",
+              "INFRA"
+            ],
+            "first_blocking": "INFRA",
+            "terminal": "INFRA"
+          }
+        }
+      }
+    },
+    {
+      "id": "forward_forward",
+      "paper": "The Forward-Forward Algorithm",
+      "repo": "https://github.com/loeweX/Forward-Forward",
+      "runs": {
+        "repair": {
+          "run_id": "run-2992a8ad",
+          "run_dir": "runs/run-2992a8ad",
+          "repo_url": "https://github.com/loeweX/Forward-Forward",
+          "mode": "repair",
+          "mode_inferred": true,
+          "arxiv_id": null,
+          "title": null,
+          "level": 1,
+          "level5_partial": false,
+          "level_label": "L1",
+          "finished": true,
+          "failed_stage": "paper_parser",
+          "attempts": 2,
+          "fix_events": 1,
+          "fix_changes": 3,
+          "rule_fixes": 1,
+          "llm_fixes": 0,
+          "author_issues": 0,
+          "claims_passed": 0,
+          "claims_total": 0,
+          "duration_s": 1835.7,
+          "started": "2026-11-25T13:23:16.537+00:00",
+          "taxonomy": {
+            "codes": [
+              "MISS",
+              "INFRA"
+            ],
+            "first_blocking": "MISS",
+            "terminal": "INFRA"
+          }
+        }
+      }
+    },
+    {
+      "id": "gcn",
+      "paper": "Semi-Supervised Classification with Graph Convolutional Networks",
+      "repo": "https://github.com/tkipf/gcn",
+      "runs": {
+        "repair": {
+          "run_id": "run-94b8dfa7",
+          "run_dir": "runs/run-94b8dfa7",
+          "repo_url": "https://github.com/tkipf/gcn",
+          "mode": "repair",
+          "mode_inferred": false,
+          "arxiv_id": "1609.02907",
+          "title": "Semi-Supervised Classification with Graph Convolutional Networks",
+          "level": 4,
+          "level5_partial": true,
+          "level_label": "L5 partial (1/3 claims checked)",
+          "finished": true,
+          "failed_stage": null,
+          "attempts": 5,
+          "fix_events": 4,
+          "fix_changes": 4,
+          "rule_fixes": 4,
+          "llm_fixes": 0,
+          "author_issues": 2,
+          "claims_passed": 1,
+          "claims_total": 3,
+          "duration_s": 77.5,
+          "started": "2026-11-26T09:18:10.589+00:00",
+          "taxonomy": {
+            "codes": [
+              "ABI",
+              "PIN",
+              "API"
+            ],
+            "first_blocking": "ABI",
+            "terminal": null
+          }
+        }
+      }
+    },
+    {
+      "id": "sgc",
+      "paper": "Simplifying Graph Convolutional Networks",
+      "repo": "https://github.com/Tiiiger/SGC",
+      "runs": {
+        "repair": {
+          "run_id": "run-608b45e8",
+          "run_dir": "runs/run-608b45e8",
+          "repo_url": "https://github.com/Tiiiger/SGC",
+          "mode": "repair",
+          "mode_inferred": false,
+          "arxiv_id": "1902.07153",
+          "title": "Simplifying Graph Convolutional Networks",
+          "level": 1,
+          "level5_partial": false,
+          "level_label": "L1",
+          "finished": true,
+          "failed_stage": "experiment_runner",
+          "attempts": 2,
+          "fix_events": 1,
+          "fix_changes": 5,
+          "rule_fixes": 1,
+          "llm_fixes": 0,
+          "author_issues": 0,
+          "claims_passed": 0,
+          "claims_total": 3,
+          "duration_s": 1840.7,
+          "started": "2026-11-26T09:05:07.972+00:00",
+          "taxonomy": {
+            "codes": [
+              "MISS",
+              "API",
+              "INFRA"
+            ],
+            "first_blocking": "API",
+            "terminal": "INFRA"
+          }
+        }
+      }
+    }
+  ],
+  "level_distribution": {
+    "repair": {
+      "none": 0,
+      "L0": 1,
+      "L1": 2,
+      "L2": 1,
+      "L3": 0,
+      "L4": 1,
+      "L5": 0
+    }
+  },
+  "rq1": {
+    "n_pairs": 0,
+    "thresholds": {
+      "L1": {
+        "naive": {
+          "k": 0,
+          "n": 0,
+          "p": null,
+          "low": null,
+          "high": null
+        },
+        "repair": {
+          "k": 0,
+          "n": 0,
+          "p": null,
+          "low": null,
+          "high": null
+        },
+        "b_naive_only": 0,
+        "c_repair_only": 0
+      },
+      "L2": {
+        "naive": {
+          "k": 0,
+          "n": 0,
+          "p": null,
+          "low": null,
+          "high": null
+        },
+        "repair": {
+          "k": 0,
+          "n": 0,
+          "p": null,
+          "low": null,
+          "high": null
+        },
+        "b_naive_only": 0,
+        "c_repair_only": 0
+      },
+      "L3": {
+        "naive": {
+          "k": 0,
+          "n": 0,
+          "p": null,
+          "low": null,
+          "high": null
+        },
+        "repair": {
+          "k": 0,
+          "n": 0,
+          "p": null,
+          "low": null,
+          "high": null
+        },
+        "b_naive_only": 0,
+        "c_repair_only": 0
+      },
+      "L5": {
+        "naive": {
+          "k": 0,
+          "n": 0,
+          "p": null,
+          "low": null,
+          "high": null
+        },
+        "repair": {
+          "k": 0,
+          "n": 0,
+          "p": null,
+          "low": null,
+          "high": null
+        },
+        "b_naive_only": 0,
+        "c_repair_only": 0
+      }
+    },
+    "note": "not computable: no repository has both a naive and a repair run"
+  },
+  "taxonomy": {
+    "repair": {
+      "runs": 5,
+      "any": {
+        "ABI": 1,
+        "PIN": 1,
+        "MISS": 4,
+        "API": 2,
+        "INFRA": 4
+      },
+      "first_blocking": {
+        "ABI": 1,
+        "MISS": 1,
+        "API": 1,
+        "INFRA": 2
+      },
+      "dependency_rot_share": {
+        "k": 3,
+        "n": 3,
+        "p": 1.0,
+        "low": 0.4385029682449546,
+        "high": 1.0
+      }
+    }
+  },
+  "fixes": {
+    "rule_fix_events": 6,
+    "llm_fix_events": 0,
+    "fix_changes": 12,
+    "author_pin_fixes": 2,
+    "successful_repairs": 1,
+    "successful_repairs_without_llm": {
+      "k": 1,
+      "n": 1,
+      "p": 1.0,
+      "low": 0.20654931437723745,
+      "high": 1.0
+    }
+  },
+  "compute_s": 9398.6,
+  "missing": [],
+  "notes": [
+    "Runs were imported from existing run directories (latest finished run per repo and mode), not produced by one pre-registered `reprolab bench` invocation.",
+    "Some traces predate the `mode` field (contract v2); they are counted as `repair`, the only pipeline that existed then (with fewer fixers than today).",
+    "Some runs were stopped by harness problems (INFRA: stub stage, build timeout, launch path); their level is a lower bound for the repository, not a property of it.",
+    "Levels are recomputed from claim_checked events with the current rule: L5 only if every claim was checked and passed; otherwise L4 + 'L5 partial' (counted as L4 in distributions and tests)."
+  ]
+}

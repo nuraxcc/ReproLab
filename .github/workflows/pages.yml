@@ -1,0 +1,70 @@
+name: Pages (static demo)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "demo/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Один деплой за раз; уже идущий деплой не отменяем, чтобы не оставить сайт полусобранным.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Assemble site
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          # На Pages live.html становится index.html, а концепт-анимация (demo/index.html) — concept.html.
+          # Ссылку live → концепт переписываем здесь: локально (http.server, reprolab serve) она остаётся index.html.
+          if [ -f demo/index.html ]; then
+            cp demo/index.html _site/concept.html
+            sed 's/href="index\.html"/href="concept.html"/g' demo/live.html > _site/live.html
+            grep -q 'href="concept.html"' _site/live.html || { echo "::error::live.html has no link to index.html to rewrite"; exit 1; }
+          else
+            cp demo/live.html _site/live.html
+          fi
+          cp _site/live.html _site/index.html
+          cp demo/architecture.html _site/architecture.html
+          if [ -d demo/runs ]; then
+            cp -R demo/runs _site/runs
+          else
+            echo "::warning::demo/runs/ not found - the demo will have no recorded runs to replay"
+          fi
+          touch _site/.nojekyll
+          find _site -type f | sort
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

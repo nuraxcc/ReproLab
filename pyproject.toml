@@ -1,0 +1,94 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "reprolab"
+version = "0.1.0"
+description = "Autonomous ML research reproduction: paper + repo -> sandboxed run -> claim-level reproducibility report."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "ReproLab contributors" }]
+keywords = ["machine-learning", "reproducibility", "research", "docker", "agents"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Testing",
+]
+dependencies = [
+    "pydantic>=2.7",
+    "typer>=0.12",
+]
+
+[project.optional-dependencies]
+# optional LLM layer (claims from LaTeX, command mapping, last-resort env fixer); see docs/LLM.md
+llm = [
+    "anthropic>=2.14,<3",
+]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "mypy>=1.11",
+]
+
+[project.urls]
+Homepage = "https://github.com/nuraxcc/ReproLab"
+Documentation = "https://github.com/nuraxcc/ReproLab/blob/main/docs/INSTALL.md"
+Repository = "https://github.com/nuraxcc/ReproLab"
+Issues = "https://github.com/nuraxcc/ReproLab/issues"
+Security = "https://github.com/nuraxcc/ReproLab/blob/main/docs/SECURITY.md"
+
+[project.scripts]
+reprolab = "reprolab.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/reprolab"]
+
+# UI and the benchmark list ship inside the package: reprolab/_data/{demo,benchmarks}.
+# Editable installs (pip install -e) do not apply force-include, so code must fall back
+# to the repository root (see docs/INSTALL.md, "Installed mode").
+[tool.hatch.build.targets.wheel.force-include]
+"demo/index.html" = "reprolab/_data/demo/index.html"
+"demo/live.html" = "reprolab/_data/demo/live.html"
+"demo/architecture.html" = "reprolab/_data/demo/architecture.html"
+"benchmarks/reprolab-mini.yaml" = "reprolab/_data/benchmarks/reprolab-mini.yaml"
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "src/reprolab",
+    "demo/*.html",
+    "benchmarks/*.yaml",
+    "tests",
+    "docs",
+    "action.yml",
+    "Dockerfile",
+    "README.md",
+    "LICENSE",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["docker: needs a running Docker daemon"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+mypy_path = "src"

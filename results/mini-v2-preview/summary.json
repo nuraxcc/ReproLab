@@ -1,0 +1,549 @@
+{
+  "name": "mini-v2",
+  "generated_at": "2026-12-02T11:47:35+00:00",
+  "n_repos": 5,
+  "n_runs": 10,
+  "modes": [
+    "naive",
+    "repair"
+  ],
+  "repos": [
+    {
+      "id": "airbench",
+      "paper": "94% on CIFAR-10 in 3.29 Seconds on a Single GPU",
+      "repo": "https://github.com/KellerJordan/cifar10-airbench",
+      "runs": {
+        "naive": {
+          "run_id": "run-9916dfbc",
+          "run_dir": "runs/run-9916dfbc",
+          "repo_url": "https://github.com/KellerJordan/cifar10-airbench",
+          "mode": "naive",
+          "mode_inferred": false,
+          "arxiv_id": "2404.00498",
+          "title": "94% on CIFAR-10 in 3.29 Seconds on a Single GPU",
+          "level": 3,
+          "level5_partial": false,
+          "level_label": "L3",
+          "finished": true,
+          "failed_stage": null,
+          "attempts": 1,
+          "fix_events": 0,
+          "fix_changes": 0,
+          "rule_fixes": 0,
+          "llm_fixes": 0,
+          "author_issues": 0,
+          "claims_passed": 0,
+          "claims_total": 1,
+          "duration_s": 2226.5,
+          "started": "2026-12-01T19:50:05.415+00:00",
+          "taxonomy": {
+            "codes": [
+              "MISS"
+            ],
+            "first_blocking": null,
+            "terminal": null
+          }
+        },
+        "repair": {
+          "run_id": "run-77d5a625",
+          "run_dir": "runs/run-77d5a625",
+          "repo_url": "https://github.com/KellerJordan/cifar10-airbench",
+          "mode": "repair",
+          "mode_inferred": false,
+          "arxiv_id": "2404.00498",
+          "title": "94% on CIFAR-10 in 3.29 Seconds on a Single GPU",
+          "level": 3,
+          "level5_partial": false,
+          "level_label": "L3",
+          "finished": true,
+          "failed_stage": null,
+          "attempts": 1,
+          "fix_events": 0,
+          "fix_changes": 0,
+          "rule_fixes": 0,
+          "llm_fixes": 0,
+          "author_issues": 0,
+          "claims_passed": 0,
+          "claims_total": 1,
+          "duration_s": 1883.1,
+          "started": "2026-12-01T20:27:13.865+00:00",
+          "taxonomy": {
+            "codes": [
+              "MISS"
+            ],
+            "first_blocking": null,
+            "terminal": null
+          }
+        }
+      }
+    },
+    {
+      "id": "dgi",
+      "paper": "Deep Graph Infomax",
+      "repo": "https://github.com/PetarV-/DGI",
+      "runs": {
+        "naive": {
+          "run_id": "run-76fca775",
+          "run_dir": "runs/run-76fca775",
+          "repo_url": "https://github.com/PetarV-/DGI",
+          "mode": "naive",
+          "mode_inferred": false,
+          "arxiv_id": "1809.10341",
+          "title": "Deep Graph Infomax",
+          "level": 1,
+          "level5_partial": false,
+          "level_label": "L1",
+          "finished": true,
+          "failed_stage": "experiment_runner",
+          "attempts": 1,
+          "fix_events": 0,
+          "fix_changes": 0,
+          "rule_fixes": 0,
+          "llm_fixes": 0,
+          "author_issues": 0,
+          "claims_passed": 0,
+          "claims_total": 1,
+          "duration_s": 496.0,
+          "started": "2026-12-01T19:09:37.779+00:00",
+          "taxonomy": {
+            "codes": [
+              "MISS",
+              "OTHER"
+            ],
+            "first_blocking": "OTHER",
+            "terminal": "OTHER"
+          }
+        },
+        "repair": {
+          "run_id": "run-47dfd216",
+          "run_dir": "runs/run-47dfd216",
+          "repo_url": "https://github.com/PetarV-/DGI",
+          "mode": "repair",
+          "mode_inferred": false,
+          "arxiv_id": "1809.10341",
+          "title": "Deep Graph Infomax",
+          "level": 4,
+          "level5_partial": false,
+          "level_label": "L4",
+          "finished": true,
+          "failed_stage": null,
+          "attempts": 2,
+          "fix_events": 1,
+          "fix_changes": 4,
+          "rule_fixes": 1,
+          "llm_fixes": 0,
+          "author_issues": 0,
+          "claims_passed": 0,
+          "claims_total": 1,
+          "duration_s": 1149.4,
+          "started": "2026-12-01T19:17:55.601+00:00",
+          "taxonomy": {
+            "codes": [
+              "MISS"
+            ],
+            "first_blocking": null,
+            "terminal": null
+          }
+        }
+      }
+    },
+    {
+      "id": "forward_forward",
+      "paper": "The Forward-Forward Algorithm: Some Preliminary Investigations",
+      "repo": "https://github.com/loeweX/Forward-Forward",
+      "runs": {
+        "naive": {
+          "run_id": "run-79048312",
+          "run_dir": "runs/run-79048312",
+          "repo_url": "https://github.com/loeweX/Forward-Forward",
+          "mode": "naive",
+          "mode_inferred": false,
+          "arxiv_id": "2212.13345",
+          "title": "The Forward-Forward Algorithm: Some Preliminary Investigations",
+          "level": 1,
+          "level5_partial": false,
+          "level_label": "L1",
+          "finished": true,
+          "failed_stage": "experiment_runner",
+          "attempts": 1,
+          "fix_events": 0,
+          "fix_changes": 0,
+          "rule_fixes": 0,
+          "llm_fixes": 0,
+          "author_issues": 0,
+          "claims_passed": 0,
+          "claims_total": 1,
+          "duration_s": 52.1,
+          "started": "2026-12-01T20:58:38.768+00:00",
+          "taxonomy": {
+            "codes": [
+              "MISS"
+            ],
+            "first_blocking": "MISS",
+            "terminal": "MISS"
+          }
+        },
+        "repair": {
+          "run_id": "run-bc7f68f9",
+          "run_dir": "runs/run-bc7f68f9",
+          "repo_url": "https://github.com/loeweX/Forward-Forward",
+          "mode": "repair",
+          "mode_inferred": false,
+          "arxiv_id": "2212.13345",
+          "title": "The Forward-Forward Algorithm: Some Preliminary Investigations",
+          "level": 0,
+          "level5_partial": false,
+          "level_label": "L0",
+          "finished": true,
+          "failed_stage": "env_builder",
+          "attempts": 1,
+          "fix_events": 0,
+          "fix_changes": 0,
+          "rule_fixes": 0,
+          "llm_fixes": 0,
+          "author_issues": 0,
+          "claims_passed": 0,
+          "claims_total": 1,
+          "duration_s": 60.8,
+          "started": "2026-12-01T20:59:32.702+00:00",
+          "taxonomy": {
+            "codes": [
+              "MISS",
+              "OTHER"
+            ],
+            "first_blocking": "OTHER",
+            "terminal": "OTHER"
+          }
+        }
+      }
+    },
+    {
+      "id": "gcn",
+      "paper": "Semi-Supervised Classification with Graph Convolutional Networks",
+      "repo": "https://github.com/tkipf/gcn",
+      "runs": {
+        "naive": {
+          "run_id": "run-64fc2aa3",
+          "run_dir": "runs/run-64fc2aa3",
+          "repo_url": "https://github.com/tkipf/gcn",
+          "mode": "naive",
+          "mode_inferred": false,
+          "arxiv_id": "1609.02907",
+          "title": "Semi-Supervised Classification with Graph Convolutional Networks",
+          "level": 0,
+          "level5_partial": false,
+          "level_label": "L0",
+          "finished": true,
+          "failed_stage": "env_builder",
+          "attempts": 1,
+          "fix_events": 0,
+          "fix_changes": 0,
+          "rule_fixes": 0,
+          "llm_fixes": 0,
+          "author_issues": 0,
+          "claims_passed": 0,
+          "claims_total": 3,
+          "duration_s": 44.6,
+          "started": "2026-12-01T18:36:00.879+00:00",
+          "taxonomy": {
+            "codes": [
+              "ABI"
+            ],
+            "first_blocking": "ABI",
+            "terminal": "ABI"
+          }
+        },
+        "repair": {
+          "run_id": "run-a8cedea0",
+          "run_dir": "runs/run-a8cedea0",
+          "repo_url": "https://github.com/tkipf/gcn",
+          "mode": "repair",
+          "mode_inferred": false,
+          "arxiv_id": "1609.02907",
+          "title": "Semi-Supervised Classification with Graph Convolutional Networks",
+          "level": 4,
+          "level5_partial": true,
+          "level_label": "L4 · L5 partial (2/3 claims passed)",
+          "finished": true,
+          "failed_stage": null,
+          "attempts": 5,
+          "fix_events": 4,
+          "fix_changes": 5,
+          "rule_fixes": 4,
+          "llm_fixes": 0,
+          "author_issues": 2,
+          "claims_passed": 2,
+          "claims_total": 3,
+          "duration_s": 1968.4,
+          "started": "2026-12-01T18:36:47.434+00:00",
+          "taxonomy": {
+            "codes": [
+              "ABI",
+              "PIN",
+              "API"
+            ],
+            "first_blocking": "ABI",
+            "terminal": null
+          }
+        }
+      }
+    },
+    {
+      "id": "sgc",
+      "paper": "Simplifying Graph Convolutional Networks",
+      "repo": "https://github.com/Tiiiger/SGC",
+      "runs": {
+        "naive": {
+          "run_id": "run-8b1b76c1",
+          "run_dir": "runs/run-8b1b76c1",
+          "repo_url": "https://github.com/Tiiiger/SGC",
+          "mode": "naive",
+          "mode_inferred": false,
+          "arxiv_id": "1902.07153",
+          "title": "Simplifying Graph Convolutional Networks",
+          "level": 1,
+          "level5_partial": false,
+          "level_label": "L1",
+          "finished": true,
+          "failed_stage": "experiment_runner",
+          "attempts": 1,
+          "fix_events": 0,
+          "fix_changes": 0,
+          "rule_fixes": 0,
+          "llm_fixes": 0,
+          "author_issues": 0,
+          "claims_passed": 0,
+          "claims_total": 3,
+          "duration_s": 64.4,
+          "started": "2026-12-01T19:37:06.920+00:00",
+          "taxonomy": {
+            "codes": [
+              "MISS",
+              "API"
+            ],
+            "first_blocking": "API",
+            "terminal": "MISS"
+          }
+        },
+        "repair": {
+          "run_id": "run-304ffeb8",
+          "run_dir": "runs/run-304ffeb8",
+          "repo_url": "https://github.com/Tiiiger/SGC",
+          "mode": "repair",
+          "mode_inferred": false,
+          "arxiv_id": "1902.07153",
+          "title": "Simplifying Graph Convolutional Networks",
+          "level": 4,
+          "level5_partial": true,
+          "level_label": "L4 · L5 partial (2/3 claims passed)",
+          "finished": true,
+          "failed_stage": null,
+          "attempts": 2,
+          "fix_events": 1,
+          "fix_changes": 5,
+          "rule_fixes": 1,
+          "llm_fixes": 0,
+          "author_issues": 0,
+          "claims_passed": 2,
+          "claims_total": 3,
+          "duration_s": 710.4,
+          "started": "2026-12-01T19:38:13.216+00:00",
+          "taxonomy": {
+            "codes": [
+              "MISS",
+              "API"
+            ],
+            "first_blocking": "API",
+            "terminal": null
+          }
+        }
+      }
+    }
+  ],
+  "level_distribution": {
+    "naive": {
+      "none": 0,
+      "L0": 1,
+      "L1": 3,
+      "L2": 0,
+      "L3": 1,
+      "L4": 0,
+      "L5": 0
+    },
+    "repair": {
+      "none": 0,
+      "L0": 1,
+      "L1": 0,
+      "L2": 0,
+      "L3": 1,
+      "L4": 3,
+      "L5": 0
+    }
+  },
+  "rq1": {
+    "n_pairs": 5,
+    "thresholds": {
+      "L1": {
+        "naive": {
+          "k": 4,
+          "n": 5,
+          "p": 0.8,
+          "low": 0.37553462976252533,
+          "high": 0.9637758913675698
+        },
+        "repair": {
+          "k": 4,
+          "n": 5,
+          "p": 0.8,
+          "low": 0.37553462976252533,
+          "high": 0.9637758913675698
+        },
+        "b_naive_only": 1,
+        "c_repair_only": 1,
+        "p_value": 1.0,
+        "diff": 0.0,
+        "diff_low": -0.6,
+        "diff_high": 0.6,
+        "bootstrap_seed": 0,
+        "n_boot": 10000
+      },
+      "L2": {
+        "naive": {
+          "k": 1,
+          "n": 5,
+          "p": 0.2,
+          "low": 0.03622410863243014,
+          "high": 0.6244653702374747
+        },
+        "repair": {
+          "k": 4,
+          "n": 5,
+          "p": 0.8,
+          "low": 0.37553462976252533,
+          "high": 0.9637758913675698
+        },
+        "b_naive_only": 0,
+        "c_repair_only": 3,
+        "p_value": 0.25,
+        "diff": 0.6,
+        "diff_low": 0.2,
+        "diff_high": 1.0,
+        "bootstrap_seed": 0,
+        "n_boot": 10000
+      },
+      "L3": {
+        "naive": {
+          "k": 1,
+          "n": 5,
+          "p": 0.2,
+          "low": 0.03622410863243014,
+          "high": 0.6244653702374747
+        },
+        "repair": {
+          "k": 4,
+          "n": 5,
+          "p": 0.8,
+          "low": 0.37553462976252533,
+          "high": 0.9637758913675698
+        },
+        "b_naive_only": 0,
+        "c_repair_only": 3,
+        "p_value": 0.25,
+        "diff": 0.6,
+        "diff_low": 0.2,
+        "diff_high": 1.0,
+        "bootstrap_seed": 0,
+        "n_boot": 10000
+      },
+      "L5": {
+        "naive": {
+          "k": 0,
+          "n": 5,
+          "p": 0.0,
+          "low": 0.0,
+          "high": 0.43448246478317476
+        },
+        "repair": {
+          "k": 0,
+          "n": 5,
+          "p": 0.0,
+          "low": 0.0,
+          "high": 0.43448246478317476
+        },
+        "b_naive_only": 0,
+        "c_repair_only": 0,
+        "p_value": 1.0,
+        "diff": 0.0,
+        "diff_low": 0.0,
+        "diff_high": 0.0,
+        "bootstrap_seed": 0,
+        "n_boot": 10000
+      }
+    }
+  },
+  "taxonomy": {
+    "naive": {
+      "runs": 5,
+      "any": {
+        "ABI": 1,
+        "MISS": 4,
+        "API": 1,
+        "OTHER": 1
+      },
+      "first_blocking": {
+        "ABI": 1,
+        "MISS": 1,
+        "API": 1,
+        "OTHER": 1
+      },
+      "dependency_rot_share": {
+        "k": 3,
+        "n": 4,
+        "p": 0.75,
+        "low": 0.30064184258240184,
+        "high": 0.9544127391902995
+      }
+    },
+    "repair": {
+      "runs": 5,
+      "any": {
+        "ABI": 1,
+        "PIN": 1,
+        "MISS": 4,
+        "API": 2,
+        "OTHER": 1
+      },
+      "first_blocking": {
+        "ABI": 1,
+        "API": 1,
+        "OTHER": 1
+      },
+      "dependency_rot_share": {
+        "k": 2,
+        "n": 3,
+        "p": 0.6666666666666666,
+        "low": 0.2076596008020477,
+        "high": 0.9385080552796037
+      }
+    }
+  },
+  "fixes": {
+    "rule_fix_events": 6,
+    "llm_fix_events": 0,
+    "fix_changes": 14,
+    "author_pin_fixes": 2,
+    "successful_repairs": 3,
+    "successful_repairs_without_llm": {
+      "k": 3,
+      "n": 3,
+      "p": 1.0,
+      "low": 0.4385029682449546,
+      "high": 1.0
+    }
+  },
+  "compute_s": 8655.7,
+  "missing": [],
+  "notes": [
+    "Levels are recomputed from claim_checked events with the current rule: L5 only if every claim was checked and passed; otherwise L4 + 'L5 partial' (counted as L4 in distributions and tests)."
+  ]
+}
