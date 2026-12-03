@@ -12,7 +12,7 @@ __pycache__/
 .env.*
 !.env.example
 
-# Run artifacts (клонированные репозитории, логи, чекпоинты)
+# Run artifacts (cloned repositories, logs, checkpoints)
 workspace/
 runs/
 # recorded demo runs for GitHub Pages are committed (pattern above matches demo/runs/ too)
@@ -37,8 +37,8 @@ Thumbs.db
 .idea/
 
 # Bench results: runs.jsonl + summary.{md,csv,json} are committable; raw copies and logs are not
-results/*/raw/
-results/*/*.log
+results/**/raw/
+results/**/*.log
 results/*.log
 # export-fix output (review before sending to authors; not part of this repo)
 fixes/

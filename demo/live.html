@@ -7,6 +7,19 @@
 <meta name="description" content="ReproLab: agents rebuild an ML paper's environment, run the experiment and check the paper's numbers. Real recorded runs.">
 <script>try { var t = localStorage.getItem("reprolab.theme"); document.documentElement.dataset.theme = t === "light" ? "light" : "dark"; } catch (e) { document.documentElement.dataset.theme = "dark"; }</script>
 <title>ReproLab · Live reproduction</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ReproLab">
+<meta property="og:title" content="ReproLab: does a paper's number come out of its own code?">
+<meta property="og:description" content="Sandboxed runs of ML papers' own code with a claim-by-claim reproducibility report. Replays of real recorded runs, nothing to install.">
+<meta property="og:url" content="https://nuraxcc.github.io/ReproLab/">
+<meta property="og:image" content="https://nuraxcc.github.io/ReproLab/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="ReproLab: 5-paper pilot, past imports 1/5 as written and 5/5 with repair; Forward-Forward 98.52% vs 98.64%">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ReproLab: does a paper's number come out of its own code?">
+<meta name="twitter:description" content="Sandboxed runs of ML papers' own code with a claim-by-claim reproducibility report.">
+<meta name="twitter:image" content="https://nuraxcc.github.io/ReproLab/og.png">
 <link rel="icon" href="data:,">
 <style>
 :root {
@@ -1106,8 +1119,8 @@ button[data-tip], a[data-tip] { cursor: pointer; }
     <div class="limits sr" id="limits" aria-labelledby="limitsH">
       <h3 id="limitsH">What ReproLab does not do yet</h3>
       <ul>
-        <li><b>No LLM yet.</b> The repair agents are rule-based: they recognise known failure patterns (Python version, conflicting pins, missing modules). An unknown error stops the run honestly instead of guessing.</li>
-        <li><b>Claims are not read from the PDF.</b> The numbers to check come from you (the claims editor) or from ReproLab's benchmark list.</li>
+        <li><b>The LLM layer is optional and off by default.</b> Repairs are rule-based: they recognise known failure patterns (Python version, conflicting pins, missing modules), and an unknown error stops the run honestly instead of guessing. With your own <code>ANTHROPIC_API_KEY</code> an LLM can extract claims and propose one last-resort fix, always validated by code.</li>
+        <li><b>Claims are not read from the PDF.</b> By default the numbers to check come from you (the claims editor) or from ReproLab's benchmark list; the optional LLM layer can extract them from the paper's arXiv LaTeX source.</li>
         <li><b>GPU is optional.</b> Runs work on CPU. When an experiment is scaled down to fit the budget, a matching number counts as partial, not as a full reproduction.</li>
         <li><b>Python projects, one run at a time, on your machine.</b> There is no hosted service; the public demo replays recorded runs.</li>
       </ul>
@@ -1115,7 +1128,7 @@ button[data-tip], a[data-tip] { cursor: pointer; }
   </section>
   <section class="page-sec" id="try" aria-labelledby="tryH">
     <div class="page-head"><span class="eyebrow">Try it yourself</span><h2 id="tryH">Reproduce a paper on your own machine</h2></div>
-    <p class="lede sr">ReproLab is a local tool. <b>Runs execute on your computer, inside Docker.</b> Your repository, your paper's numbers and the results stay with you: nothing is uploaded anywhere.</p>
+    <p class="lede sr">ReproLab is a local tool. <b>Runs execute on your computer, inside Docker.</b> Your repository, your paper's numbers and the results stay with you: nothing is uploaded anywhere (unless you enable the optional LLM layer, which sends paper/README excerpts to the Anthropic API).</p>
     <ol class="steps3">
       <li class="step sr" style="--i:0">
         <span class="n" aria-hidden="true">1</span>
@@ -1382,18 +1395,19 @@ function dataOf(rec) {
 const RUN_ROW_RULES = {
   run_id: toStr, repo_url: toStr, started_at: toStr, finished: toBool, level: v => toLevel(v) ?? undefined,
   score: v => (num(v) ? v : isObj(v) && num(v.total) ? { total: v.total } : undefined), failed_stage: toStr, mode: toStr,
-  attempts: UINT, author_fixes: UINT, claims_passed: UINT, claims_total: UINT, level5_partial: toBool, paper_title: toStr, arxiv: toStr, compare_with: toStr,
+  attempts: UINT, author_fixes: UINT, claims_passed: UINT, claims_total: UINT, claims_scaled: toBool, level5_partial: toBool, paper_title: toStr, arxiv: toStr, compare_with: toStr,
 };
 const normRunRow = r => normFields(r, RUN_ROW_RULES);
 
-// уровень для показа: claim_checked важнее устаревшего scored.level (not_run блокирует L5)
-function effLevel(level, pass, total, partialFlag) {
+// уровень для показа: claim_checked важнее устаревшего scored.level (not_run блокирует L5;
+// pass из урезанного по бюджету прогона — тоже: это partial, а не L5)
+function effLevel(level, pass, total, partialFlag, scaled) {
   level = toLevel(level); pass = UINT(pass) ?? 0; total = UINT(total) ?? 0;
   if (level == null || level < 4 || !total) return { level, partial: !!partialFlag && level !== 5, pass, total };
-  if (pass === total) return { level: 5, partial: false, pass, total };
+  if (pass === total && !scaled) return { level: 5, partial: false, pass, total };
   return { level: 4, partial: pass > 0 || !!partialFlag, pass, total };
 }
-const runLevel = r => effLevel(r.level ?? null, r.claims_passed || 0, r.claims_total || 0, r.level5_partial).level;
+const runLevel = r => effLevel(r.level ?? null, r.claims_passed || 0, r.claims_total || 0, r.level5_partial, r.claims_scaled).level;
 const fmtVal = v => (num(v) ? String(Math.round(v * 1000) / 1000) : v == null || v === "" ? "—" : String(v));
 
 // Подсветка пинов (`pkg==1.2`) и `кода` в обычном тексте — экранирование по кускам
@@ -1642,7 +1656,7 @@ function apply(rec, fx) {
       break;
     case "scored":
       S.score = d;
-      S.eff = effLevel(d.level ?? null, S.claims.filter(c => c.status === "pass").length, S.claims.length, d.level5_partial);
+      S.eff = effLevel(d.level ?? null, S.claims.filter(c => c.status === "pass").length, S.claims.length, d.level5_partial, S.claims.some(c => c.budget_scaled));
       S.final = S.eff.level; S.partial = S.eff.partial;
       S.nodes.scorer.state = "done";
       fx && G.complete("scorer", true);
@@ -2799,7 +2813,7 @@ function renderRpState() {
   else {
     sb.disabled = false;
     const waiting = Q.items.filter(x => x.status === "queued").length;
-    msg.textContent = Online.v2 && busy ? `${plural(Q.items.length, "run")} ahead in the queue. Runs execute one at a time, in Docker, on this machine.` : "Runs execute on this machine, inside Docker. Nothing is uploaded.";
+    msg.textContent = Online.v2 && busy ? `${plural(Q.items.length, "run")} ahead in the queue. Runs execute one at a time, in Docker, on this machine.` : "Runs execute on this machine, inside Docker. Nothing is uploaded unless you enable the optional LLM layer.";
     if (waiting >= 10) { sb.disabled = true; msg.textContent = "The queue is full (10 runs). Try again when one finishes."; }
   }
   $("#rpClaimCount").textContent = RP.claims.length ? `${RP.claims.length} of 20` : "optional · up to 20";

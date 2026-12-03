@@ -5,7 +5,7 @@
 ## How it was checked
 
 - [ ] `ruff check .` and `ruff format --check .`
-- [ ] `mypy src` (strict)
+- [ ] `mypy src tests` (strict)
 - [ ] `pytest`
 - [ ] Real run (if the change touches the pipeline): repository + resulting level
 

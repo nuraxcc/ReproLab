@@ -11,8 +11,11 @@ You need two things: Docker and Python 3.12+ (installed through `pipx`).
 - [4. Live UI (`reprolab serve`)](#4-live-ui-reprolab-serve)
 - [5. Claims file](#5-claims-file)
 - [6. GitHub Action](#6-github-action)
-- [7. Docker image of ReproLab itself](#7-docker-image-of-reprolab-itself)
-- [8. Developer install](#8-developer-install)
+- [7. Benchmarks and results](#7-benchmarks-and-results)
+- [8. Wheel cache](#8-wheel-cache)
+- [9. Disk space](#9-disk-space)
+- [10. Docker image of ReproLab itself](#10-docker-image-of-reprolab-itself)
+- [11. Developer install](#11-developer-install)
 
 ## 1. Prerequisites
 
@@ -36,7 +39,7 @@ and on Windows with Docker Desktop + WSL 2 + a recent NVIDIA driver. macOS has n
 
 ## 2. Install ReproLab
 
-ReproLab is not on PyPI yet; install straight from git (replace `nuraxcc`):
+ReproLab is not on PyPI yet; install straight from git:
 
 ```bash
 pipx install git+https://github.com/nuraxcc/ReproLab
@@ -259,7 +262,7 @@ Only `publish-badge` gets `contents: write`. README:
 ![reproducibility](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/<owner>/<repo>/badges/reproducibility.json)
 ```
 
-### Benchmarks and results
+## 7. Benchmarks and results
 
 `reprolab bench --suite benchmarks/<file>.yaml --modes naive,repair --repeat 1 --out results/<name>/`
 runs every repo × mode sequentially (`--only id,id`, `--resume` to skip finished pairs) and
@@ -270,14 +273,14 @@ existing finished runs (latest per repo and mode) for ad-hoc sets.
 `reprolab export-fix <run_id> --out fixes/<repo>/` writes the files of a would-be author PR; it
 never opens the PR.
 
-### Wheel cache
+## 8. Wheel cache
 
 Verified wheels are cached next to the workspace in `wheel-cache/{default,cpu}/` (CUDA builds
 need ~2.5 GB of nvidia-* wheels once, then build offline). `reprolab cache` prints the size per
 variant; `reprolab cache --max-gb 10` deletes the least recently used wheels until each variant
 fits. Writers hold a lock file, so two runs on one machine do not corrupt the cache.
 
-### Disk space
+## 9. Disk space
 
 Each run builds its own env image (a CUDA image is ~9 GB). `reprolab run`, `reprolab bench` and
 the server delete a run's images when it ends — the report and trace do not need them, and the
@@ -288,7 +291,7 @@ Docker Desktop keeps its data in a virtual disk that does not shrink by itself: 
 `docker image prune` / `docker builder prune` is reused by Docker, but returning it to Windows
 needs Docker Desktop → Troubleshoot → Clean / Purge data (or compacting the disk).
 
-## 7. Docker image of ReproLab itself
+## 10. Docker image of ReproLab itself
 
 Mainly for Linux servers. On Windows/macOS prefer pipx: it is simpler and does not need the socket
 mount. Build locally (nothing is published):
@@ -325,14 +328,14 @@ docker run --rm -it \
 - CLI mode: append arguments, e.g. `... reprolab:local run --repo https://github.com/Tiiiger/SGC`.
 - Security trade-off of the socket mount: see [SECURITY.md](SECURITY.md#docker-socket-mount).
 
-## 8. Developer install
+## 11. Developer install
 
 ```bash
 git clone https://github.com/nuraxcc/ReproLab && cd ReproLab
 python -m venv .venv
 source .venv/bin/activate            # Windows: .\.venv\Scripts\Activate.ps1
 pip install -e ".[dev]"
-ruff check . && ruff format --check . && mypy src && pytest
+ruff check . && ruff format --check . && mypy src tests && pytest
 ```
 
 ### Installed mode vs. source checkout

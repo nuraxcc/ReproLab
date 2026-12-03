@@ -20,7 +20,7 @@ event with a reason). Nothing else changes.
 | Command mapper (`reprolab.llm.mapping`) | Claims exist but there is no command / metric regex | Proposes per claim: argv, workdir, regex with one capture group, scale, a one-line rationale | argv validated like `RunInput.command`; must be `python [-u] <existing .py>` or `python -m <existing module>` inside the repo; regex compiles with exactly 1 group, ≤ 200 chars; scale ∈ {0.01, 1, 100} |
 | Env fixer (`reprolab.llm.fixer`) | Last in the fixer chain, after every rule-based fixer returned nothing | Proposes ONE change: pin / unpin a required package, add a well-known package, or change Python version | Package names and specifiers use the rule-based fixers' grammar; `add` only from the `py_imports` allowlist; Python only from `PYTHON_LADDER`; anything else is rejected |
 
-Numbers are compared by code, never by the model (ADR-0003). The model only extracts and proposes.
+Numbers are compared by code, never by the model ([ADR-0003](adr/0003-metric-pyramid-and-score.md)). The model only extracts and proposes.
 
 ## Cost
 

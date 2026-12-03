@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 
-# Один деплой за раз; уже идущий деплой не отменяем, чтобы не оставить сайт полусобранным.
+# One deployment at a time; a running deployment is not cancelled, so the site is never left half-built.
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -30,8 +30,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p _site
-          # На Pages live.html становится index.html, а концепт-анимация (demo/index.html) — concept.html.
-          # Ссылку live → концепт переписываем здесь: локально (http.server, reprolab serve) она остаётся index.html.
+          # On Pages live.html becomes index.html and the concept animation (demo/index.html) becomes concept.html.
+          # The live -> concept link is rewritten here; locally (http.server, reprolab serve) it stays index.html.
           if [ -f demo/index.html ]; then
             cp demo/index.html _site/concept.html
             sed 's/href="index\.html"/href="concept.html"/g' demo/live.html > _site/live.html
@@ -41,6 +41,8 @@ jobs:
           fi
           cp _site/live.html _site/index.html
           cp demo/architecture.html _site/architecture.html
+          # social preview image referenced by og:image / twitter:image
+          cp demo/og.png _site/og.png
           if [ -d demo/runs ]; then
             cp -R demo/runs _site/runs
           else

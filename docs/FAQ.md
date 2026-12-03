@@ -42,7 +42,9 @@ most cited GNN repositories. Its setup has four separate problems:
 
 A human untangles this in an afternoon of trial and error. ReproLab's repair chain handles 1–3
 automatically (the tests in `tests/test_env_repair.py` replay the real resolver output from gcn) and
-keeps the remaining pins, which avoids 4. It never edits the authors' code (fixes go into auxiliary constraint files), and the report shows each fix
+keeps the remaining pins, which avoids 4. In the recorded run (`run-a14bdf13`) it needed one more
+step at import time: capping `protobuf<3.20`, because TensorFlow 1.x's generated `*_pb2` code
+predates protobuf 4. It never edits the authors' code (fixes go into auxiliary constraint files), and the report shows each fix
 — including which ones were *required by* the authors' own pins. `--mode naive` runs the plain
 README path once, so you can see the difference.
 
@@ -70,8 +72,9 @@ limit is reported as `partial`, not `fail`.
 Safer than running them directly, but not risk-free. Repository code runs only in Docker, with no
 network during the experiment, dropped capabilities, no secrets passed in, and only one output
 directory mounted. However, the dependency install step needs network access, and Docker is not a
-virtual machine. For code you really distrust, use a dedicated VM. The local web server has no
-authentication and listens on `127.0.0.1` only. Details: [SECURITY.md](SECURITY.md).
+virtual machine. For code you really distrust, use a dedicated VM. The local web server binds to
+`127.0.0.1` and requires a per-launch token for every request that starts a run; GET endpoints
+(run list, traces, reports) are readable by anyone who can reach the port. Details: [SECURITY.md](SECURITY.md).
 
 ## How is this different from PaperBench / CORE-Bench / ResearchEnvBench?
 
@@ -85,7 +88,7 @@ They are benchmarks for evaluating agents; ReproLab is a tool you run on a paper
   of runtime checks. ReproLab goes past the environment: it runs the experiment and compares results.
   Like ResearchEnvBench, it never modifies the authors' sources.
 
-More in [ARCHITECTURE.md, section 2](ARCHITECTURE.md#2-позиционирование-что-уже-есть) (in Russian).
+How ReproLab itself is built: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## How do I add my paper?
 

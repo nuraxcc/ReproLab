@@ -140,7 +140,7 @@ runs:
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
             fh.write(f"level={level_s}\nscore={score:.2f}\n")
 
-        # значения частично из вывода чужого репо: экранируем markdown (ссылки, картинки, html)
+        # values partly come from the checked repository's output: escape markdown (links, images, html)
         md = str.maketrans({c: "\\" + c for c in "\\`*_{}[]()<>#!|~"})
 
         def cell(v):

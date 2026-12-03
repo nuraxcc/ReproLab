@@ -16,3 +16,13 @@ build
 demo/recordings
 docs/media
 data-cache
+# not needed to build the wheel (the Dockerfile copies only pyproject, README, LICENSE, src, demo/*.html, benchmarks)
+wheel-cache
+fixes
+results
+**/*.log
+tests
+scripts
+docs
+demo/*
+!demo/*.html

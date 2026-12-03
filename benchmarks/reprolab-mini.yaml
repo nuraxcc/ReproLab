@@ -1,10 +1,10 @@
-# ReproLab-Mini — кандидаты для M1 (сборка среды до L2 + smoke) и далее полного воспроизведения.
-# Проверено по GitHub/arXiv 2026-11-25. Время на GTX 1650 — оценки, не замеры.
-# command/workdir — что запускает Experiment Runner; pattern (regex с одной группой) + scale —
-# как достать метрику claim из stdout. data — датасеты, которые ReproLab скачивает сам до прогона
-# (contract v2.1), потому что эксперимент идёт без сети. Claim может нести свой command/workdir
-# (другой --dataset): каждая уникальная команда запускается один раз, бюджет времени общий. Claims без pattern прогоном не покрываются (not_run).
-# role: repair — старые пины, ожидаем, что сборка падает и чинится; control — современный, должен собраться сразу.
+# ReproLab-Mini: candidates for M1 (environment build up to L2 + smoke), then full reproduction.
+# Checked against GitHub/arXiv on 2026-11-25. Times on a GTX 1650 are estimates, not measurements.
+# command/workdir: what the Experiment Runner runs; pattern (regex with one capture group) + scale:
+# how to read the claim's metric from stdout. data: datasets that ReproLab downloads itself before the run
+# (contract v2.1), because the experiment runs without network. A claim may carry its own command/workdir
+# (another --dataset): each distinct command is run once, the time budget is shared. Claims without a pattern are not covered by the run (not_run).
+# role: repair = old pins, the build is expected to fail and get repaired; control = modern, should build right away.
 version: 0
 hardware: {gpu: "GTX 1650", vram_gb: 4}
 
@@ -63,8 +63,8 @@ selected:
     data:
       - {kind: torchvision, name: CIFAR10, root: cifar10, split: both}
     claims:
-      # тот же скрипт печатает строку `eval` после каждого из 25 прогонов и `Mean:` в конце;
-      # на слабом GPU лимит кончается раньше, поэтому берём tta_val_acc последнего полного прогона
+      # the same script prints an `eval` line after each of its 25 runs and `Mean:` at the end;
+      # on a weak GPU the time limit runs out earlier, so we take tta_val_acc of the last complete run
       - {id: airbench94_acc, metric: test_accuracy, value: 94.01, unit: "%", source: "abstract/text (mean of 25 runs)", pattern: '\|\s*eval\s*\|\s*[0-9.]+\s*\|\s*[0-9.]+\s*\|\s*[0-9.]+\s*\|\s*([0-9.]+)\s*\|', scale: 100}
 
   - id: forward_forward
@@ -75,14 +75,14 @@ selected:
     reimplementation: true
     known_pins: ["python=3.8", "pytorch=1.11", "cudatoolkit=11.3"]
     known_issues: ["config final_test must be True to report test error"]
-    # hydra override, код авторов не меняется: без него печатается только val, не test
+    # hydra override, the authors' code is not changed: without it only val is printed, not test
     command: ["python", "-m", "main", "training.final_test=True"]
     dataset: MNIST (torchvision download)
     # config.yaml input.path: datasets -> torchvision.datasets.MNIST(<cwd>/datasets, download=True)
     data:
       - {kind: torchvision, name: MNIST, root: datasets, split: both}
     claims:
-      # статья: test error 1.36% -> сравниваем точность 100 - 1.36 (scale умеет только умножать)
+      # paper: test error 1.36% -> we compare accuracy 100 - 1.36 (scale can only multiply)
       - {id: ff_mnist_acc, metric: test_accuracy, value: 98.64, unit: "%", source: "Sec. 3.3: 1.36% test error (table vs text unverified)", pattern: '^test\s.*classification_accuracy: ([0-9.]+)', scale: 100}
 
 reserve:

@@ -185,7 +185,8 @@ function render(t) {
   // сцена 1
   const s1 = 1 - seg(t, T.pipe - 0.5, T.pipe);
   $("s1").style.opacity = s1;
-  fade($("title"), ease(seg(t, 0.2, 1.0)), 16);
+  // заголовок виден с первого кадра: без автоплея GIF показывает именно его
+  fade($("title"), 1, 0);
   fade($("chipPaper"), ease(seg(t, 1.2, 1.8)), 16);
   fade($("chipRepo"), ease(seg(t, 1.6, 2.2)), 16);
 
@@ -269,7 +270,7 @@ function render(t) {
   const p = seg(t, T.res + 3.4, T.res + 3.9);
   $("punch").style.opacity = p;
   $("punch").innerHTML = `Past imports (≥ L2): <b>1/5</b> as written → <b>5/5</b> with repair · Forward-Forward: <b>98.52%</b> vs 98.64% claimed`;
-  $("foot").style.opacity = seg(t, 2.4, 3.0);
+  $("foot").style.opacity = 1;
 }
 window.render = render;
 window.DURATION = T.end;

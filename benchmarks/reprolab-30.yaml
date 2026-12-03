@@ -1,4 +1,4 @@
-# ReproLab-30: main sample for M4 (Research Protocol v1, section 3). Compiled 2026-11-26.
+# ReproLab-30: main sample for M4 (Research Protocol v1, section 3: docs/PROTOCOL.md). Compiled 2026-11-26.
 # Sources: ResearchEnvBench (arXiv 2603.06739, github.com/No-518/ResearchEnvBench,
 #   scripts_repos_table.csv / scripts_repos_test_categories.csv @ 7db4ca7d), GitHub pages / raw files
 #   of every listed repo, arXiv / ar5iv for claim values. Pilot entries are copied from reprolab-mini.yaml.
@@ -8,11 +8,11 @@
 #   - pattern is given only where the print/format string was read in the source file at the stated path.
 #     Print order across epochs (which match is "last") was NOT verified; runs were NOT executed.
 #   - Hardware fit (GTX 1650 4 GB, <= ~1 GPU-h) is an estimate, not a measurement. "scaled" = the full
-#     protocol does not fit the budget; expected outcome partial, not fail (ADR-0003).
+#     protocol does not fit the budget; expected outcome partial, not fail (ADR-0003, docs/adr/).
 #   - source: researchenvbench entries keep REB's pinned commit in `commit:`. REB measures environment
 #     setup (C0-C5), not paper claims, so most of them have no runnable claim: they count for L0-L3 and for
 #     direct comparison with REB, not for L5. This deviates from the "numeric claim" inclusion criterion
-#     and must be logged in "Отклонения от протокола".
+#     and must be logged in "Deviations" (docs/PROTOCOL.md, section 8).
 #   - data: kinds used: torchvision {name, root} and url {url, dest}; dest/root are relative to workdir.
 #     They are downloaded by the data preparation step (src/reprolab/agents/data_prep.py) before offline runs.
 #   - Patterns contain no backslashes on purpose: the line parser unescapes backslashes in "..." strings.
@@ -78,8 +78,8 @@ selected:
     data:
       - {kind: torchvision, name: CIFAR10, root: cifar10, split: both}
     claims:
-      # тот же скрипт печатает строку `eval` после каждого из 25 прогонов и `Mean:` в конце;
-      # на слабом GPU лимит кончается раньше, поэтому берём tta_val_acc последнего полного прогона
+      # the same script prints an `eval` line after each of its 25 runs and `Mean:` at the end;
+      # on a weak GPU the time limit runs out earlier, so we take tta_val_acc of the last complete run
       - {id: airbench94_acc, metric: test_accuracy, value: 94.01, unit: "%", source: "abstract/text (mean of 25 runs)", pattern: '\|\s*eval\s*\|\s*[0-9.]+\s*\|\s*[0-9.]+\s*\|\s*[0-9.]+\s*\|\s*([0-9.]+)\s*\|', scale: 100}
 
   - id: forward_forward
@@ -91,13 +91,13 @@ selected:
     reimplementation: true
     known_pins: ["python=3.8", "pytorch=1.11", "cudatoolkit=11.3"]
     known_issues: ["config final_test must be True to report test error"]
-    # hydra override, код авторов не меняется: без него печатается только val, не test
+    # hydra override, the authors' code is not changed: without it only val is printed, not test
     command: ["python", "-m", "main", "training.final_test=True"]
     dataset: MNIST (torchvision download)
     data:
       - {kind: torchvision, name: MNIST, root: datasets, split: both}
     claims:
-      # статья: test error 1.36% -> сравниваем точность 100 - 1.36 (scale умеет только умножать)
+      # paper: test error 1.36% -> we compare accuracy 100 - 1.36 (scale can only multiply)
       - {id: ff_mnist_acc, metric: test_accuracy, value: 98.64, unit: "%", source: "Sec. 3.3: 1.36% test error (table vs text unverified)", pattern: '^test\s.*classification_accuracy: ([0-9.]+)', scale: 100}
 
   # ---------------- ResearchEnvBench subset (1 GPU / CPU feasible) ----------------

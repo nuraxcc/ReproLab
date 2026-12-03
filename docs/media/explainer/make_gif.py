@@ -29,6 +29,8 @@ for i, k in enumerate(keys):
     sheet.paste(k, (0, i * k.height))
 palette = sheet.quantize(colors=128, method=Image.Quantize.MEDIANCUT)
 quant = [f.quantize(palette=palette, dither=Image.Dither.NONE) for f in frames]
-quant[0].save(dst, save_all=True, append_images=quant[1:], duration=durations, loop=0, optimize=True)
+quant[0].save(
+    dst, save_all=True, append_images=quant[1:], duration=durations, loop=0, optimize=True
+)
 kb = round(dst.stat().st_size / 1024)
 print(f"{len(frames)} frames, {kb} KB, {sum(durations) / 1000:.1f} s")

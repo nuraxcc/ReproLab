@@ -104,14 +104,15 @@ footer { color: var(--muted); font-size: 13px; }
 
 <div class="wrap">
   <header>
-    <span class="eyebrow">ReproLab · system model · M1</span>
+    <span class="eyebrow">ReproLab · system model · v0.1 alpha</span>
     <h1>How a paper gets reproduced, agent by agent</h1>
     <p class="lede">An orchestrator passes one typed state through six agents. Each agent reads the state, adds its own result, and writes events to a trace. Numbers are compared by code, never by the language model.</p>
     <div class="chips">
-      <span class="chip">tests <b>474 passed</b></span>
-      <span class="chip">sandbox <b>Docker 29.9 · GPU GTX 1650</b></span>
-      <span class="chip">pilot <b>5 real repos · GCN, SGC at L4</b></span>
-      <span class="chip">status <b>M3 · end to end</b></span>
+      <span class="chip">pilot <b>5 real repos · repair mode</b></span>
+      <span class="chip">L5 <b>1 · Forward-Forward</b></span>
+      <span class="chip">L4 <b>3 · GCN, SGC, DGI</b></span>
+      <span class="chip">L3 <b>1 · airbench</b></span>
+      <span class="chip">status <b>v0.1 alpha</b></span>
     </div>
   </header>
 
@@ -131,12 +132,12 @@ footer { color: var(--muted); font-size: 13px; }
 
   <section aria-labelledby="pyr-h">
     <div class="sec-head">
-      <span class="eyebrow">Metric · ADR-0003</span>
+      <span class="eyebrow">Metric · <a href="https://github.com/nuraxcc/ReproLab/blob/main/docs/adr/0003-metric-pyramid-and-score.md">ADR-0003</a></span>
       <h2 id="pyr-h">The reproducibility pyramid</h2>
       <p class="note">Levels are cumulative: a repository counts at a level only if every level below it passed.</p>
     </div>
     <div class="pyr" id="pyr"></div>
-    <div class="formula">score = 0.25 · env + 0.25 · exec + 0.50 · claims<br>env = 1 − 0.2 · failed build attempts &nbsp;·&nbsp; exec = 1 at L4, 0.5 at L3<br>claims = mean(pass 1, partial 0.5, fail 0)</div>
+    <div class="formula">score = 0.25 · env + 0.25 · exec + 0.50 · claims<br>env = 1 − 0.2 · failed build attempts, counted only once imports work (L2)<br>exec = 1 at L4 or above, 0.5 at L3 &nbsp;·&nbsp; claims = mean(pass 1, partial 0.5, fail 0, not run 0)</div>
   </section>
 
   <section aria-labelledby="rep-h">
@@ -160,33 +161,36 @@ footer { color: var(--muted); font-size: 13px; }
     <div class="sec-head">
       <span class="eyebrow">Env Builder</span>
       <h2 id="fx-h">Repair chain, in the order it is tried</h2>
-      <p class="note">One fix per attempt, so every change is tied to the attempt that caused it. A configuration that already failed is never tried twice.</p>
+      <p class="note">Six build-log fixers run in this order when <code>docker build</code> fails; import fixers run when the image builds but the imports fail. One fix per attempt, so every change is tied to the attempt that caused it. A configuration that already failed is never tried twice. With the optional LLM layer on your own key, an LLM fixer is appended last.</p>
     </div>
     <div class="fixers">
-      <div class="fx"><span class="n">1 · ABI</span><b>Python for pinned wheels</b><span>Looks up the pinned release on PyPI and picks the newest Python it has wheels for.</span></div>
-      <div class="fx"><span class="n">2 · PIN</span><b>Resolve pin conflict</b><span>Replaces an author pin with the range the other package actually requires.</span></div>
-      <div class="fx"><span class="n">3 · PY</span><b>Step Python down</b><span>On "requires a different Python" or an import that breaks on newer Python.</span></div>
-      <div class="fx"><span class="n">4 · TORCH</span><b>Unpin torch companions</b><span>Releases torchvision / torchaudio pins that do not match torch.</span></div>
-      <div class="fx"><span class="n">5 · MISS</span><b>Add missing modules</b><span>Adds a package when an import fails with "No module named".</span></div>
-      <div class="fx"><span class="n">6 · last</span><b>Relax unavailable pin</b><span>Removes a pin only when no lower Python can satisfy it.</span></div>
+      <div class="fx"><span class="n">1 · ABI</span><b>Python from wheel tags</b><span>The installer lists the ABI tags that do have wheels: switch to the newest such Python.</span></div>
+      <div class="fx"><span class="n">2 · ABI</span><b>Python for pinned wheels</b><span>No tags listed: look the pinned release up on PyPI and pick the newest Python it has wheels for.</span></div>
+      <div class="fx"><span class="n">3 · TORCH</span><b>Unpin torch companions</b><span>Releases torchvision / torchaudio pins that do not match torch.</span></div>
+      <div class="fx"><span class="n">4 · PIN</span><b>Resolve pin conflict</b><span>Replaces an author pin with the range the other package actually requires.</span></div>
+      <div class="fx"><span class="n">5 · ABI</span><b>Relax unavailable pin</b><span>Unpins a package with no distribution for this Python, only once no older Python is left to try.</span></div>
+      <div class="fx"><span class="n">6 · PY</span><b>Step Python down</b><span>On "requires a different Python": try the previous minor version.</span></div>
+      <div class="fx"><span class="n">imports · API</span><b>Version ceilings</b><span>Known breakage of old code on newer releases, e.g. protobuf&lt;3.20 for old *_pb2 code, scipy&lt;1.8 for eigen.arpack.</span></div>
+      <div class="fx"><span class="n">imports · MISS</span><b>Add missing modules</b><span>Adds a package from an allowlist when an import fails with "No module named".</span></div>
+      <div class="fx"><span class="n">imports · API</span><b>Older Python for removed APIs</b><span>A stdlib API removed in newer Python (e.g. fractions.gcd): use a Python that still has it.</span></div>
     </div>
   </section>
 
-  <footer>ReproLab · alpha · design decisions recorded as ADR-0001 to ADR-0005 · trace data from a local Docker run on 25 Nov 2026</footer>
+  <footer>ReproLab · v0.1 alpha · design decisions recorded as <a href="https://github.com/nuraxcc/ReproLab/tree/main/docs/adr">ADR-0001 to ADR-0005</a> · <a href="https://github.com/nuraxcc/ReproLab/blob/main/docs/PROTOCOL.md">research protocol</a> · trace data from a local Docker run on 25 Nov 2026</footer>
 </div>
 
 <script>
 const AGENTS = [
-  { id: "parser", step: "1 · paper", name: "Paper Parser", status: "done", label: "built",
-    role: "Reads the paper's LaTeX source and extracts the claims to check: metric, value, table, dataset, hyperparameters.",
-    input: "arXiv id or PDF", output: "PaperSpec", file: "agents/paper_parser.py · llm/claims.py",
-    how: ["claims from your JSON file or the benchmark list", "optional: LLM extracts from arXiv LaTeX on your key", "every extracted number must appear in the source"],
-    events: ["paper_fetched", "claims_loaded", "claims_extracted"] },
-  { id: "repo", step: "2 · code", name: "Repo Analyzer", status: "done", label: "built",
+  { id: "repo", step: "1 · code", name: "Repo Analyzer", status: "done", label: "built",
     role: "Clones the repository and reads it without running anything: dependency files, framework, entrypoints, README commands.",
     input: "Git URL", output: "RepoSpec", file: "agents/repo_analyzer.py",
     how: ["shallow clone, credentials stripped from the remote", "AST scan for frameworks and entry scripts", "README parsing follows cd into subfolders"],
     events: ["clone_started", "clone_finished", "deps_detected", "framework_detected", "entrypoints_detected"] },
+  { id: "parser", step: "2 · paper", name: "Paper Parser", status: "done", label: "built",
+    role: "Collects the claims to check (metric, value, tolerance, output pattern) and the paper title from arXiv.",
+    input: "claims file, benchmark list or arXiv id", output: "PaperSpec", file: "agents/paper_parser.py · llm/claims.py",
+    how: ["claims from your JSON file or the benchmark list", "optional: LLM extracts from arXiv LaTeX on your key", "every extracted number must appear in the source"],
+    events: ["paper_fetched", "claims_loaded", "claims_extracted"] },
   { id: "env", step: "3 · env", name: "Env Builder", status: "done", label: "built",
     role: "Builds a Docker image for the repository and repairs it until the imports work, without touching the authors' files.",
     input: "RepoSpec", output: "EnvSpec", file: "agents/env_builder.py · sandbox/docker.py",
@@ -219,8 +223,8 @@ const LEVELS = [
   ["L1", "Dependencies resolved", "the Docker image built"],
   ["L2", "Imports work", "every third-party import of the entrypoint loads"],
   ["L3", "Entrypoint starts", "a short smoke run exits with 0"],
-  ["L4", "Experiment completes", "metrics were written"],
-  ["L5", "Metrics within tolerance", "every checked claim passes"],
+  ["L4", "Experiment completes", "a command ran to the end (not cut by the time limit)"],
+  ["L5", "Metrics within tolerance", "every claim checked and passed, none from a budget-cut run"],
 ];
 
 const TRACE = [
