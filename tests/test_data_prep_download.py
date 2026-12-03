@@ -47,9 +47,13 @@ def flaky_server(payload: bytes, *, support_range: bool = True) -> tuple[Any, di
     return server, state
 
 
-def prep_namespace() -> dict[str, Any]:
+def prep_namespace(out: Path | None = None) -> dict[str, Any]:
     namespace: dict[str, Any] = {"__name__": "reprolab_prep_test"}
     exec(compile(PREP_SCRIPT, "prep", "exec"), namespace)
+    if out is not None:
+        # скрипт рассчитан на контейнер (/workspace/out/data); на хосте relpath между дисками
+        # Windows (C: / D:) падает, поэтому корень — каталог теста
+        namespace["OUT"] = str(out)
 
     class NoSleep:
         @staticmethod
@@ -68,7 +72,7 @@ def test_download_survives_truncated_transfer(tmp_path: Path, support_range: boo
         target = tmp_path / "cifar-10-python.tar.gz"
         url = f"http://127.0.0.1:{server.server_port}/cifar-10-python.tar.gz"
         md5 = hashlib.md5(payload).hexdigest()
-        prep_namespace()["download"](url, str(target), md5=md5, timeout=5)
+        prep_namespace(tmp_path)["download"](url, str(target), md5=md5, timeout=5)
     finally:
         server.shutdown()
     assert target.read_bytes() == payload

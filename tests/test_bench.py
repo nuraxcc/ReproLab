@@ -205,7 +205,9 @@ def test_cli_bench_and_results(
     monkeypatch.setattr(server_mod, "build_agents", fake_build_agents)
     out = tmp_path / "results" / "r"
     args = ["bench", "--suite", str(suite), "--out", str(out), "--runs-dir",
-            str(tmp_path / "runs"), "--only", "aaa", "--skip-docker-check"]  # fmt: skip
+            str(tmp_path / "runs"), "--only", "aaa", "--skip-docker-check",
+            "--min-free-gb", "0"]  # fmt: skip
+    # --min-free-gb 0: иначе на машине с < 15 ГБ свободного места (CI) bench штатно стоп
     result = runner.invoke(app, args)
     assert result.exit_code == 0, result.output
     assert seen == ["naive", "repair"]

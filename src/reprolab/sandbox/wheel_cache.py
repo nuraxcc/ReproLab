@@ -418,7 +418,11 @@ def cache_lock(root: Path, wait_s: float = LOCK_WAIT_S) -> Iterator[None]:
     holder dies, so there is no stale-lock takeover (and no race between two takers).
     """
     _private_dir(root)
-    fd = os.open(root / LOCK, os.O_RDWR | os.O_CREAT | _NOFOLLOW, 0o600)
+    lock_path = root / LOCK
+    # на Windows нет O_NOFOLLOW: подменённый ссылкой lock-файл отклоняем явной проверкой
+    if lock_path.is_symlink():
+        raise OSError(f"wheel cache lock file is a link: {lock_path}")
+    fd = os.open(lock_path, os.O_RDWR | os.O_CREAT | _NOFOLLOW, 0o600)
     try:
         deadline = time.monotonic() + wait_s
         while not _try_lock(fd):
