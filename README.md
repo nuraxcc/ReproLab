@@ -7,9 +7,10 @@
 
 **Point it at an ML paper's repository — get a sandboxed run and a claim-by-claim reproducibility report.**
 
-![ReproLab replaying a real run of tkipf/gcn: four automatic repairs, the experiment, 2/3 claims within tolerance](docs/media/demo.gif)
+![How ReproLab works on tkipf/gcn: six agents, four automatic environment repairs, claims checked against the paper, then the 5-paper pilot results](docs/media/how-it-works.gif)
 
-<sub>Replay of a real recorded run (`run-a14bdf13`, tkipf/gcn, `repair` mode) at 16× speed.</sub>
+<sub>Every number in this animation comes from a recorded run (`run-a14bdf13`, tkipf/gcn, `repair` mode)
+and from [`results/mini-v2`](results/mini-v2/summary.md). Source: [`docs/media/explainer`](docs/media/explainer/).</sub>
 
 ReproLab takes a research repository (and optionally the paper's numbers), builds a Docker environment
 for it, repairs the dependency hell that old repos are famous for, runs the experiment under a time
@@ -21,6 +22,8 @@ Open the **[live demo](https://nuraxcc.github.io/ReproLab/)** in your browser �
 It replays recorded traces of real runs: the environment build, each automatic repair with its
 reason, the experiment log and the final claim table. (The static demo cannot start new runs; for
 that, install ReproLab below.)
+
+![The live UI replaying run-a14bdf13 (tkipf/gcn, repair) at 16× speed](docs/media/demo.gif)
 
 ## What it does
 

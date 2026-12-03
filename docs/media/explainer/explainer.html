@@ -1,0 +1,279 @@
+<!doctype html>
+<!-- Source of docs/media/how-it-works.gif. Deterministic scene: render(t) draws time t (seconds).
+     Every number comes from a recorded run: demo/runs/run-a14bdf13.jsonl (tkipf/gcn, repair)
+     and results/mini-v2/summary.md. Rebuild: see docs/media/explainer/README.md -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ReproLab — how it works</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --line: #30363d; --text: #e6edf3; --muted: #8b949e;
+    --accent: #58a6ff; --ok: #3fb950; --bad: #f85149; --warn: #d29922; --violet: #bc8cff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 960px; height: 540px; overflow: hidden; background: var(--bg); color: var(--text);
+    font: 15px/1.35 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  .abs { position: absolute; }
+  .mono { font-family: "Cascadia Code", Consolas, "SF Mono", monospace; }
+  #stage { position: relative; width: 960px; height: 540px; }
+  #title { left: 0; right: 0; top: 150px; text-align: center; }
+  #title h1 { font-size: 56px; font-weight: 700; letter-spacing: -1px; }
+  #title h1 span { color: var(--accent); }
+  #title p { margin-top: 10px; font-size: 22px; color: var(--muted); }
+  #inputs { left: 0; right: 0; top: 330px; display: flex; justify-content: center; gap: 18px; }
+  .chip { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; }
+  .chip b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
+  #head { left: 32px; top: 22px; font-size: 18px; font-weight: 700; }
+  #head span { color: var(--accent); }
+  #tag { right: 32px; top: 24px; font-size: 12.5px; color: var(--muted); }
+  #nodes { left: 32px; right: 32px; top: 66px; height: 74px; }
+  .node { position: absolute; top: 0; width: 132px; height: 62px; border-radius: 10px; background: var(--panel);
+    border: 1.5px solid var(--line); display: flex; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center; font-size: 13.5px; font-weight: 600; }
+  .node small { font-size: 11px; color: var(--muted); font-weight: 400; }
+  .arrow { position: absolute; top: 30px; height: 2px; background: var(--line); }
+  #sandbox { top: 56px; height: 96px; border: 1.5px dashed var(--warn); border-radius: 14px; }
+  #sandbox span { position: absolute; left: 12px; bottom: -11px; background: var(--bg); padding: 0 6px;
+    font-size: 11.5px; color: var(--warn); }
+  #panel { left: 32px; top: 176px; width: 560px; height: 300px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 14px 18px; overflow: hidden; }
+  #panel h2 { font-size: 13px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 10px; }
+  .row { font-size: 13.5px; margin: 5px 0; white-space: nowrap; }
+  .x { color: var(--bad); } .ok { color: var(--ok); } .fix { color: var(--violet); } .m { color: var(--muted); }
+  #side { left: 612px; top: 176px; width: 316px; height: 300px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 12px; padding: 14px 18px; }
+  #side h2 { font-size: 13px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
+  .lvl { position: absolute; left: 50%; height: 29px; border-radius: 6px; background: #21262d; border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  #score { left: 18px; right: 18px; bottom: 12px; text-align: center; font-size: 13px; color: var(--muted); }
+  #score b { color: var(--text); font-size: 15px; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th { text-align: left; font-size: 11.5px; color: var(--muted); font-weight: 600; padding: 6px 6px; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 6px; border-bottom: 1px solid #21262d; }
+  td.n { text-align: right; } th.n { text-align: right; }
+  #foot { left: 32px; right: 32px; bottom: 18px; display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+  #foot b { color: var(--text); font-weight: 600; }
+  #results { left: 32px; right: 32px; top: 70px; bottom: 60px; }
+  #results h2 { font-size: 24px; font-weight: 700; }
+  #results p.sub { color: var(--muted); margin-top: 4px; font-size: 14px; }
+  .bars { position: absolute; left: 0; right: 0; top: 86px; height: 270px; }
+  .grp { position: absolute; bottom: 30px; width: 150px; }
+  .bar { position: absolute; bottom: 0; width: 58px; border-radius: 6px 6px 0 0; }
+  .bar i { position: absolute; top: -21px; left: 0; right: 0; text-align: center; font-style: normal; font-size: 13px; font-weight: 700; }
+  .glabel { position: absolute; bottom: -26px; left: 0; width: 130px; text-align: center; font-size: 13px; color: var(--muted); }
+  .grid { position: absolute; left: 0; right: 0; height: 1px; background: #21262d; }
+  .grid span { position: absolute; left: -28px; top: -8px; font-size: 11px; color: var(--muted); }
+  .legend { position: absolute; right: 0; top: -30px; font-size: 13px; color: var(--muted); }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin: 0 6px -1px 14px; }
+  #punch { left: 32px; right: 32px; bottom: 58px; text-align: center; font-size: 17px; }
+  #punch b { color: var(--ok); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <!-- scene 1: title -->
+  <div id="s1" class="abs" style="inset:0">
+    <div id="title" class="abs">
+      <h1>Repro<span>Lab</span></h1>
+      <p>Does a paper's number come out of its own code?</p>
+    </div>
+    <div id="inputs" class="abs">
+      <div class="chip" id="chipPaper"><b>Paper</b>Kipf &amp; Welling — GCN · arXiv 1609.02907</div>
+      <div class="chip mono" id="chipRepo"><b style="font-family:'Segoe UI',sans-serif">Repository</b>github.com/tkipf/gcn @ 39a4089</div>
+    </div>
+  </div>
+
+  <!-- scenes 2-3: pipeline -->
+  <div id="s2" class="abs" style="inset:0">
+    <div id="head" class="abs">Repro<span>Lab</span> <span class="m" style="font-weight:400;font-size:14px">· tkipf/gcn · repair mode</span></div>
+    <div id="tag" class="abs">replay of a real recorded run</div>
+    <div id="nodes" class="abs"></div>
+    <div id="panel" class="abs"><h2 id="panelTitle"></h2><div id="panelBody"></div></div>
+    <div id="side" class="abs"><h2>Reproducibility pyramid</h2><div id="pyr"></div>
+      <div id="score" class="abs"></div></div>
+  </div>
+
+  <!-- scene 4: pilot results -->
+  <div id="s4" class="abs" style="inset:0">
+    <div id="head2" class="abs" style="left:32px;top:22px;font-size:18px;font-weight:700">Repro<span style="color:var(--accent)">Lab</span></div>
+    <div id="results" class="abs">
+      <h2>5-paper pilot: README as written vs. ReproLab repair</h2>
+      <p class="sub">highest pyramid level reached · one consumer GPU (GTX 1650) · no LLM used</p>
+      <div class="bars" id="bars"></div>
+    </div>
+    <div id="punch" class="abs"></div>
+  </div>
+
+  <div id="foot" class="abs"><span><b>github.com/nuraxcc/ReproLab</b> · open source · runs on your machine</span><span id="footR">numbers compared by code, not by an LLM</span></div>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const clamp = x => Math.max(0, Math.min(1, x));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const ease = x => 1 - Math.pow(1 - x, 3);
+const fade = (el, o, dy = 0) => { el.style.opacity = o; el.style.transform = `translateY(${(1 - o) * dy}px)`; };
+
+// --- узлы конвейера ---
+const AGENTS = [
+  ["Repo Analyzer", "clone · entrypoints"], ["Paper Parser", "claims"], ["Env Builder", "Docker · repair"],
+  ["Experiment Runner", "repeats · budget"], ["Results Validator", "claim ↔ number"], ["Scorer", "pyramid · score"],
+];
+const NODE_W = 132, GAP = (896 - NODE_W * 6) / 5;
+const nodesEl = $("nodes");
+const sandbox = document.createElement("div");
+sandbox.id = "sandbox"; sandbox.className = "abs";
+sandbox.style.left = (2 * (NODE_W + GAP) - 10) + "px"; sandbox.style.width = (2 * NODE_W + GAP + 20) + "px";
+sandbox.style.top = "-12px"; sandbox.style.height = "86px";
+sandbox.innerHTML = "<span>Docker sandbox · no network at run time · no secrets</span>";
+nodesEl.appendChild(sandbox);
+const nodeEls = AGENTS.map(([name, sub], i) => {
+  if (i > 0) {
+    const a = document.createElement("div"); a.className = "arrow";
+    a.style.left = (i * (NODE_W + GAP) - GAP) + "px"; a.style.width = GAP + "px"; nodesEl.appendChild(a);
+  }
+  const n = document.createElement("div"); n.className = "node";
+  n.style.left = i * (NODE_W + GAP) + "px";
+  n.innerHTML = `${name}<small>${sub}</small>`; nodesEl.appendChild(n); return n;
+});
+
+// --- журнал Env Builder (run-a14bdf13, события attempt_*/fix_applied/imports_checked) ---
+const ENV_LOG = [
+  ["x", "✗ attempt 1 · Python 3.11", "tensorflow==1.15.4 has wheels only for cp35–cp37"],
+  ["fix", "→ fix: Python 3.11 → 3.7", ""],
+  ["x", "✗ attempt 2", "numpy==1.15.4 conflicts with tensorflow 1.15.4"],
+  ["fix", "→ fix: numpy>=1.16,<1.19", "(required by tensorflow)"],
+  ["x", "✗ attempt 3", "setuptools==40.6.3 too old"],
+  ["fix", "→ fix: setuptools>=41.0", "(required by tensorflow)"],
+  ["x", "✗ import tensorflow", "protobuf 4.x breaks old *_pb2 code"],
+  ["fix", "→ fix: protobuf<3.20", ""],
+  ["ok", "✓ attempt 5 · import tensorflow OK", ""],
+];
+const CLAIMS = [ // results_validator claim_checked
+  ["Cora", 81.5, 81.6, true], ["Citeseer", 70.3, 71.3, false], ["Pubmed", 79.0, 78.6, true],
+];
+const LEVELS = ["L0 repo analyzed", "L1 dependencies install", "L2 imports work", "L3 entrypoint starts", "L4 experiment completes", "L5 all claims match"];
+const pyr = $("pyr");
+const lvlEls = LEVELS.map((name, i) => {
+  const d = document.createElement("div"); d.className = "lvl";
+  const w = 270 - i * 22; d.style.width = w + "px"; d.style.marginLeft = (-w / 2) + "px";
+  d.style.top = (222 - i * 35) + "px"; d.textContent = name; pyr.appendChild(d); return d;
+});
+
+// --- итоги пилота (results/mini-v2/summary.md) ---
+const PILOT = [["GCN", 0, 4], ["SGC", 1, 4], ["DGI", 1, 4], ["Forward-Forward", 1, 5], ["airbench", 3, 3]];
+const bars = $("bars"); const H = 220, UNIT = H / 5;
+for (let l = 0; l <= 5; l++) {
+  const g = document.createElement("div"); g.className = "grid"; g.style.bottom = (30 + l * UNIT) + "px";
+  g.innerHTML = `<span>L${l}</span>`; bars.appendChild(g);
+}
+bars.insertAdjacentHTML("beforeend",
+  `<div class="legend"><i style="background:#6e7681"></i>README as written<i style="background:var(--accent)"></i>ReproLab repair</div>`);
+const barEls = PILOT.map(([name], i) => {
+  const g = document.createElement("div"); g.className = "grp"; g.style.left = (40 + i * 172) + "px";
+  g.innerHTML = `<div class="bar" style="left:0;background:#6e7681"><i></i></div>
+    <div class="bar" style="left:64px;background:var(--accent)"><i></i></div><div class="glabel">${name}</div>`;
+  bars.appendChild(g); return g.querySelectorAll(".bar");
+});
+
+// --- таймлайн (секунды) ---
+const T = { title: 0, pipe: 3.2, env: 5.2, envEnd: 10.4, run: 10.6, val: 12.4, score: 15.4, res: 17.6, end: 24 };
+
+function render(t) {
+  // сцена 1
+  const s1 = 1 - seg(t, T.pipe - 0.5, T.pipe);
+  $("s1").style.opacity = s1;
+  fade($("title"), ease(seg(t, 0.2, 1.0)), 16);
+  fade($("chipPaper"), ease(seg(t, 1.2, 1.8)), 16);
+  fade($("chipRepo"), ease(seg(t, 1.6, 2.2)), 16);
+
+  // сцены 2-3
+  const s2 = seg(t, T.pipe - 0.3, T.pipe + 0.3) * (1 - seg(t, T.res - 0.5, T.res));
+  $("s2").style.opacity = s2;
+  // активный агент
+  const active = t < T.pipe + 0.9 ? 0 : t < T.env ? 1 : t < T.run ? 2 : t < T.val ? 3 : t < T.score ? 4 : 5;
+  nodeEls.forEach((n, i) => {
+    const appear = ease(seg(t, T.pipe + i * 0.12, T.pipe + 0.4 + i * 0.12));
+    n.style.opacity = appear;
+    const done = i < active, on = i === active;
+    n.style.borderColor = on ? "var(--accent)" : done ? "var(--ok)" : "var(--line)";
+    n.style.boxShadow = on ? `0 0 ${10 + 6 * Math.sin(t * 6)}px rgba(88,166,255,.55)` : "none";
+    n.style.background = on ? "#1c2a3f" : "var(--panel)";
+  });
+  sandbox.style.opacity = ease(seg(t, T.env - 0.4, T.env + 0.2));
+
+  // панель
+  let title = "", body = "";
+  if (t < T.env) {
+    title = "Repo Analyzer · Paper Parser";
+    const rows = [
+      ["m", "cloned tkipf/gcn @ 39a4089 · framework: tensorflow"],
+      ["m", "entrypoint: gcn/train.py · requirements.txt (5 pins)"],
+      ["m", "claims: test accuracy, Table 2 — Cora 81.5 · Citeseer 70.3 · Pubmed 79.0"],
+    ];
+    body = rows.map(([c, s], i) => `<div class="row ${c}" style="opacity:${seg(t, T.pipe + 0.6 + i * 0.4, T.pipe + 0.9 + i * 0.4)}">${s}</div>`).join("");
+  } else if (t < T.run) {
+    title = "Env Builder · deterministic repair, authors' code untouched";
+    const per = (T.envEnd - T.env - 0.6) / ENV_LOG.length;
+    body = ENV_LOG.map(([c, a, b], i) => {
+      const o = seg(t, T.env + 0.3 + i * per, T.env + 0.3 + i * per + 0.25);
+      return `<div class="row ${c}" style="opacity:${o}">${a} <span class="m">${b}</span></div>`;
+    }).join("") + `<div class="row m" style="margin-top:10px;opacity:${seg(t, T.envEnd - 0.4, T.envEnd)}">5 build attempts · 0 LLM calls · fixes come from rules</div>`;
+  } else if (t < T.val) {
+    title = "Experiment Runner · offline, GPU";
+    const cmds = ["cora", "citeseer", "pubmed"];
+    body = cmds.map((d, i) => {
+      const o = seg(t, T.run + 0.2 + i * 0.45, T.run + 0.45 + i * 0.45);
+      return `<div class="row mono" style="opacity:${o}">$ python train.py --dataset ${d} <span class="ok">✓ ×2</span></div>`;
+    }).join("") + `<div class="row m" style="margin-top:10px;opacity:${seg(t, T.run + 1.5, T.run + 1.8)}">identical repeats → deterministic, stopped after 2 of 5</div>`;
+  } else {
+    title = "Results Validator · paper vs. reproduced";
+    const rows = CLAIMS.map(([name, p, r, ok], i) => {
+      const o = seg(t, T.val + 0.3 + i * 0.6, T.val + 0.6 + i * 0.6);
+      const st = ok ? `<span class="ok">✓ pass</span>` : `<span class="x">✗ Δ 1.0 &gt; 0.5</span>`;
+      return `<tr style="opacity:${o}"><td>${name}</td><td class="n">${p.toFixed(1)}</td><td class="n mono">${r.toFixed(1)}</td><td>${st}</td></tr>`;
+    }).join("");
+    body = `<table><tr><th>claim (test acc., %)</th><th class="n">paper</th><th class="n">reproduced</th><th>tolerance ±0.5</th></tr>${rows}</table>
+      <div class="row m" style="margin-top:12px;white-space:normal;opacity:${seg(t, T.val + 2.2, T.val + 2.5)}">Citeseer is off by 1 point in both runs — a real discrepancy, not noise.</div>`;
+  }
+  $("panelTitle").textContent = title;
+  $("panelBody").innerHTML = body;
+
+  // пирамида: L0 после анализа, L1-L2 после сборки, L3-L4 после запуска; L5 не достигнут
+  const reach = [T.pipe + 0.9, T.envEnd - 0.4, T.envEnd - 0.2, T.run + 0.5, T.val - 0.2];
+  lvlEls.forEach((d, i) => {
+    const k = i < 5 ? ease(seg(t, reach[i], reach[i] + 0.35)) : 0;
+    const failed5 = i === 5 && t > T.score;
+    d.style.background = failed5 ? "rgba(248,81,73,.12)" : k > 0 ? `rgba(63,185,80,${0.18 + 0.12 * k})` : "#21262d";
+    d.style.borderColor = failed5 ? "var(--bad)" : k > 0.5 ? "var(--ok)" : "var(--line)";
+    d.style.color = failed5 ? "var(--bad)" : k > 0.5 ? "var(--text)" : "var(--muted)";
+  });
+  const sc = seg(t, T.score, T.score + 0.6);
+  $("score").style.opacity = sc;
+  $("score").innerHTML = `<b>L4</b> reached · L5 needs every claim · score <b>0.68</b>`;
+
+  // сцена 4
+  const s4 = seg(t, T.res - 0.2, T.res + 0.4);
+  $("s4").style.opacity = s4;
+  barEls.forEach(([naive, repair], i) => {
+    const [, n, r] = PILOT[i];
+    const kn = ease(seg(t, T.res + 0.4 + i * 0.12, T.res + 1.2 + i * 0.12));
+    const kr = ease(seg(t, T.res + 1.6 + i * 0.15, T.res + 2.5 + i * 0.15));
+    naive.style.height = Math.max(4, n * UNIT * kn) + "px"; naive.querySelector("i").textContent = kn > 0.9 ? "L" + n : "";
+    repair.style.height = Math.max(4, r * UNIT * kr) + "px"; repair.querySelector("i").textContent = kr > 0.9 ? "L" + r : "";
+    repair.style.background = r === 5 ? "var(--ok)" : "var(--accent)";
+    repair.style.opacity = seg(t, T.res + 1.5, T.res + 1.6);
+  });
+  const p = seg(t, T.res + 3.4, T.res + 3.9);
+  $("punch").style.opacity = p;
+  $("punch").innerHTML = `Past imports (≥ L2): <b>1/5</b> as written → <b>5/5</b> with repair · Forward-Forward: <b>98.52%</b> vs 98.64% claimed`;
+  $("foot").style.opacity = seg(t, 2.4, 3.0);
+}
+window.render = render;
+window.DURATION = T.end;
+render(location.hash ? parseFloat(location.hash.slice(1)) : T.end);
+</script>
+</body>
+</html>
