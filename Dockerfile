@@ -7,7 +7,7 @@
 
 # Base images are literal (not ARG) so Dependabot can update them.
 # --- build the wheel ---------------------------------------------------------------------
-FROM python:3.12-slim-trixie AS build
+FROM python:3.15-slim-trixie AS build
 WORKDIR /src
 COPY pyproject.toml README.md LICENSE ./
 COPY src ./src
@@ -19,7 +19,7 @@ RUN pip wheel --no-cache-dir --wheel-dir /wheels .
 FROM docker:29.10.1-cli AS dockercli
 
 # --- runtime -----------------------------------------------------------------------------
-FROM python:3.12-slim-trixie
+FROM python:3.15-slim-trixie
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
