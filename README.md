@@ -7,7 +7,7 @@
 
 **Point it at an ML paper's repository — get a sandboxed run and a claim-by-claim reproducibility report.**
 
-![How ReproLab works on tkipf/gcn: six agents, four automatic environment repair steps (five individual changes), claims checked against the paper, then the 5-paper pilot results](docs/media/how-it-works.gif)
+![How ReproLab works on tkipf/gcn, replayed from a recorded run: the repository is scanned and the paper claims collected, the Docker build fails four times and is repaired by rules, the training log is parsed for the metric, the numbers are checked against the paper and placed on the pyramid, then the 5-paper pilot results](docs/media/how-it-works.gif)
 
 <sub>Every number in this animation comes from a recorded run (`run-a14bdf13`, tkipf/gcn, `repair` mode)
 and from [`results/mini-v2`](results/mini-v2/summary.md). Source: [`docs/media/explainer`](docs/media/explainer/).</sub>

@@ -1,6 +1,6 @@
 <!doctype html>
-<!-- Source of docs/media/how-it-works.gif. Deterministic scene: render(t) draws time t (seconds).
-     Every number comes from a recorded run: demo/runs/run-a14bdf13.jsonl (tkipf/gcn, repair)
+<!-- Source of docs/media/how-it-works.gif / .mp4. Deterministic scene: render(t) draws time t (seconds).
+     Every log line and number comes from a recorded run: demo/runs/run-a14bdf13.jsonl (tkipf/gcn, repair)
      and results/mini-v2/summary.md. Rebuild: see docs/media/explainer/README.md -->
 <html lang="en">
 <head>
@@ -8,273 +8,568 @@
 <title>ReproLab — how it works</title>
 <style>
   :root {
-    --bg: #0d1117; --panel: #161b22; --line: #30363d; --text: #e6edf3; --muted: #8b949e;
-    --accent: #58a6ff; --ok: #3fb950; --bad: #f85149; --warn: #d29922; --violet: #bc8cff;
+    --bg: #0b0f14; --panel: #141a22; --panel2: #10151c; --line: #2a323d; --text: #e6edf3; --muted: #8b949e;
+    --dim: #5b6572; --accent: #58a6ff; --ok: #3fb950; --bad: #f85149; --warn: #d29922; --violet: #bc8cff;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { width: 960px; height: 540px; overflow: hidden; background: var(--bg); color: var(--text);
-    font: 15px/1.35 "Segoe UI", system-ui, -apple-system, sans-serif; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; background: var(--bg); color: var(--text);
+    font: 16px/1.35 "Segoe UI", system-ui, -apple-system, sans-serif; }
   .abs { position: absolute; }
   .mono { font-family: "Cascadia Code", Consolas, "SF Mono", monospace; }
-  #stage { position: relative; width: 960px; height: 540px; }
-  #title { left: 0; right: 0; top: 150px; text-align: center; }
-  #title h1 { font-size: 56px; font-weight: 700; letter-spacing: -1px; }
-  #title h1 span { color: var(--accent); }
-  #title p { margin-top: 10px; font-size: 22px; color: var(--muted); }
-  #inputs { left: 0; right: 0; top: 330px; display: flex; justify-content: center; gap: 18px; }
-  .chip { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; }
-  .chip b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
-  #head { left: 32px; top: 22px; font-size: 18px; font-weight: 700; }
-  #head span { color: var(--accent); }
-  #tag { right: 32px; top: 24px; font-size: 12.5px; color: var(--muted); }
-  #nodes { left: 32px; right: 32px; top: 66px; height: 74px; }
-  .node { position: absolute; top: 0; width: 132px; height: 62px; border-radius: 10px; background: var(--panel);
-    border: 1.5px solid var(--line); display: flex; flex-direction: column; justify-content: center; align-items: center;
-    text-align: center; font-size: 13.5px; font-weight: 600; }
-  .node small { font-size: 11px; color: var(--muted); font-weight: 400; }
-  .arrow { position: absolute; top: 30px; height: 2px; background: var(--line); }
-  #sandbox { top: 56px; height: 96px; border: 1.5px dashed var(--warn); border-radius: 14px; }
-  #sandbox span { position: absolute; left: 12px; bottom: -11px; background: var(--bg); padding: 0 6px;
-    font-size: 11.5px; color: var(--warn); }
-  #panel { left: 32px; top: 176px; width: 560px; height: 300px; background: var(--panel); border: 1px solid var(--line);
-    border-radius: 12px; padding: 14px 18px; overflow: hidden; }
-  #panel h2 { font-size: 13px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 10px; }
-  .row { font-size: 13.5px; margin: 5px 0; white-space: nowrap; }
+  #stage { position: relative; width: 1280px; height: 720px; overflow: hidden;
+    background: radial-gradient(1200px 600px at 70% -10%, #13233a 0%, transparent 60%), var(--bg); }
+  .card { position: absolute; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .card h3 { position: absolute; left: 18px; top: 12px; font-size: 12px; color: var(--muted); font-weight: 600;
+    text-transform: uppercase; letter-spacing: .8px; }
   .x { color: var(--bad); } .ok { color: var(--ok); } .fix { color: var(--violet); } .m { color: var(--muted); }
-  #side { left: 612px; top: 176px; width: 316px; height: 300px; background: var(--panel); border: 1px solid var(--line);
-    border-radius: 12px; padding: 14px 18px; }
-  #side h2 { font-size: 13px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
-  .lvl { position: absolute; left: 50%; height: 29px; border-radius: 6px; background: #21262d; border: 1px solid var(--line);
-    display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 600; color: var(--muted); }
-  #score { left: 18px; right: 18px; bottom: 12px; text-align: center; font-size: 13px; color: var(--muted); }
-  #score b { color: var(--text); font-size: 15px; }
-  table { border-collapse: collapse; width: 100%; font-size: 14px; }
-  th { text-align: left; font-size: 11.5px; color: var(--muted); font-weight: 600; padding: 6px 6px; border-bottom: 1px solid var(--line); }
-  td { padding: 9px 6px; border-bottom: 1px solid #21262d; }
-  td.n { text-align: right; } th.n { text-align: right; }
-  #foot { left: 32px; right: 32px; bottom: 18px; display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+  .w { color: var(--warn); } .a { color: var(--accent); }
+
+  /* title */
+  #title { left: 0; right: 0; top: 180px; text-align: center; }
+  #title h1 { font-size: 84px; font-weight: 800; letter-spacing: -2px; }
+  #title h1 span, .brand span { color: var(--accent); }
+  #title p { margin-top: 8px; font-size: 28px; color: var(--muted); }
+  #title p b { color: var(--text); font-weight: 600; }
+  #inputs { left: 0; right: 0; top: 440px; display: flex; justify-content: center; gap: 22px; }
+  .chip { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 20px; font-size: 17px; }
+  .chip b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase;
+    letter-spacing: .8px; font-family: "Segoe UI", sans-serif; }
+
+  /* top bar */
+  #bar { left: 0; right: 0; top: 0; height: 64px; }
+  .brand { position: absolute; left: 36px; top: 17px; font-size: 22px; font-weight: 800; letter-spacing: -.5px; }
+  .pill { position: absolute; top: 18px; height: 30px; width: 148px; border-radius: 15px; border: 1px solid var(--line);
+    font-size: 12.5px; font-weight: 600; color: var(--muted); display: flex; align-items: center; justify-content: center;
+    background: var(--panel2); }
+  .pill i { font-style: normal; margin-right: 6px; }
+  #step { left: 40px; top: 74px; font-size: 20px; font-weight: 700; }
+  #step b { color: var(--accent); font-size: 13px; letter-spacing: 1.5px; margin-right: 12px; vertical-align: 2px; }
+  #step span { color: var(--muted); font-weight: 400; }
+  #foot { left: 40px; right: 40px; bottom: 16px; display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
   #foot b { color: var(--text); font-weight: 600; }
-  #results { left: 32px; right: 32px; top: 70px; bottom: 60px; }
-  #results h2 { font-size: 24px; font-weight: 700; }
-  #results p.sub { color: var(--muted); margin-top: 4px; font-size: 14px; }
-  .bars { position: absolute; left: 0; right: 0; top: 86px; height: 270px; }
-  .grp { position: absolute; bottom: 30px; width: 150px; }
-  .bar { position: absolute; bottom: 0; width: 58px; border-radius: 6px 6px 0 0; }
-  .bar i { position: absolute; top: -21px; left: 0; right: 0; text-align: center; font-style: normal; font-size: 13px; font-weight: 700; }
-  .glabel { position: absolute; bottom: -26px; left: 0; width: 130px; text-align: center; font-size: 13px; color: var(--muted); }
-  .grid { position: absolute; left: 0; right: 0; height: 1px; background: #21262d; }
-  .grid span { position: absolute; left: -28px; top: -8px; font-size: 11px; color: var(--muted); }
-  .legend { position: absolute; right: 0; top: -30px; font-size: 13px; color: var(--muted); }
-  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin: 0 6px -1px 14px; }
-  #punch { left: 32px; right: 32px; bottom: 58px; text-align: center; font-size: 17px; }
-  #punch b { color: var(--ok); }
+
+  /* read */
+  .bars div { position: absolute; height: 7px; border-radius: 4px; background: #232b35; }
+  .tcell { position: absolute; font-size: 14px; text-align: right; width: 70px; }
+  .tree div { position: absolute; left: 20px; font-size: 14.5px; white-space: nowrap; }
+  .tree em { font-style: normal; font-size: 12px; margin-left: 10px; padding: 1px 8px; border-radius: 9px; }
+  .cchip { position: absolute; top: 56px; width: 188px; height: 92px; border-radius: 12px; border: 1px dashed var(--line);
+    background: var(--panel2); padding: 10px 14px; }
+  .cchip b { font-size: 12px; color: var(--muted); font-weight: 600; display: block; }
+  .cchip span { font-size: 34px; font-weight: 700; }
+  .flyer { position: absolute; transform: translate(-50%, -50%); font-weight: 700; padding: 2px 10px; border-radius: 8px;
+    background: rgba(88,166,255,.18); border: 1px solid var(--accent); color: var(--text); white-space: nowrap; z-index: 5; }
+
+  /* terminals */
+  .term { position: absolute; background: #0a0e13; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .term .tb { height: 34px; background: #161c24; border-bottom: 1px solid var(--line); position: relative; }
+  .term .tb i { position: absolute; top: 12px; width: 11px; height: 11px; border-radius: 50%; }
+  .term .tb span { position: absolute; left: 76px; top: 8px; font-size: 13px; color: var(--muted); }
+  .term .tb em { position: absolute; right: 14px; top: 6px; font-style: normal; font-size: 12.5px; font-weight: 700;
+    padding: 2px 10px; border-radius: 10px; }
+  .tbody { position: absolute; left: 16px; right: 12px; top: 44px; bottom: 10px; font-size: 13px; line-height: 19px; }
+  .tbody div { white-space: pre; overflow: hidden; text-overflow: clip; }
+  .cmd { color: var(--text); } .cmd::before { content: ""; }
+  .fixc { position: absolute; left: 16px; right: 16px; height: 62px; border-radius: 10px; border: 1px solid rgba(188,140,255,.45);
+    background: rgba(188,140,255,.08); padding: 8px 12px; }
+  .fixc b { font-size: 14.5px; } .fixc small { display: block; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .fixc i { font-style: normal; color: var(--violet); font-weight: 700; margin-right: 8px; }
+  .badge { position: absolute; left: 16px; right: 16px; height: 34px; border-radius: 9px; border: 1px solid var(--line);
+    font-size: 14px; display: flex; align-items: center; padding: 0 12px; background: var(--panel2); }
+  .badge b { color: var(--ok); margin-right: 10px; }
+  .hl { background: rgba(63,185,80,.25); outline: 1.5px solid var(--ok); border-radius: 3px; }
+
+  /* check */
+  table { border-collapse: collapse; width: 100%; font-size: 17px; }
+  th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line);
+    text-transform: uppercase; letter-spacing: .6px; }
+  td { padding: 14px 10px; border-bottom: 1px solid #1c232c; }
+  td.n, th.n { text-align: right; } td.n { font-family: "Cascadia Code", Consolas, monospace; }
+  .lvl { position: absolute; left: 50%; height: 44px; border-radius: 8px; background: #1a2029; border: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: var(--dim); }
+  .lvl b { margin-right: 8px; }
+
+  /* pilot */
+  .grid { position: absolute; left: 0; right: 0; height: 1px; background: #1c232c; }
+  .grid span { position: absolute; left: -32px; top: -9px; font-size: 12px; color: var(--muted); }
+  .grp { position: absolute; bottom: 34px; width: 190px; }
+  .pbar { position: absolute; bottom: 0; width: 74px; border-radius: 7px 7px 0 0; }
+  .pbar i { position: absolute; top: -24px; left: 0; right: 0; text-align: center; font-style: normal; font-size: 15px; font-weight: 700; }
+  .glabel { position: absolute; bottom: -30px; left: 0; width: 156px; text-align: center; font-size: 15px; color: var(--muted); }
 </style>
 </head>
 <body>
 <div id="stage">
-  <!-- scene 1: title -->
-  <div id="s1" class="abs" style="inset:0">
+  <!-- 0: title -->
+  <div id="s0" class="abs" style="inset:0">
     <div id="title" class="abs">
       <h1>Repro<span>Lab</span></h1>
-      <p>Does a paper's number come out of its own code?</p>
+      <p>Papers report numbers. <b>Does their own code agree?</b></p>
     </div>
     <div id="inputs" class="abs">
-      <div class="chip" id="chipPaper"><b>Paper</b>Kipf &amp; Welling — GCN · arXiv 1609.02907</div>
-      <div class="chip mono" id="chipRepo"><b style="font-family:'Segoe UI',sans-serif">Repository</b>github.com/tkipf/gcn @ 39a4089</div>
+      <div class="chip"><b>Paper</b>Kipf &amp; Welling — GCN · arXiv 1609.02907</div>
+      <div class="chip mono"><b>Repository</b>github.com/tkipf/gcn @ 39a4089</div>
     </div>
   </div>
 
-  <!-- scenes 2-3: pipeline -->
+  <div id="bar" class="abs"><div class="brand">Repro<span>Lab</span></div><div id="pills"></div></div>
+  <div id="step" class="abs"></div>
+
+  <!-- 1: read -->
+  <div id="s1" class="abs" style="inset:0">
+    <div id="paper" class="card" style="left:40px;top:116px;width:520px;height:548px;background:#f4f1ea;border-color:#d9d4c7">
+      <div class="abs mono" style="left:24px;top:16px;font-size:12px;color:#8a8577">arXiv:1609.02907 · ICLR 2017</div>
+      <div class="abs" style="left:24px;top:38px;right:24px;font:700 21px/1.25 Georgia,serif;color:#1d1b17">Semi-Supervised Classification with Graph Convolutional Networks</div>
+      <div class="abs" style="left:24px;top:96px;font:14px Georgia,serif;color:#5b5648">Thomas N. Kipf, Max Welling</div>
+      <div id="pbars" class="bars"></div>
+      <div class="abs" style="left:24px;top:286px;right:24px;font:italic 13px Georgia,serif;color:#5b5648">Table 2: Summary of results in terms of classification accuracy (in percent).</div>
+      <div id="ptable"></div>
+      <div id="beam" class="abs" style="left:0;right:0;height:54px;background:linear-gradient(180deg,rgba(88,166,255,0),rgba(88,166,255,.28) 80%,rgba(88,166,255,.9));"></div>
+    </div>
+    <div id="repo" class="card" style="left:600px;top:116px;width:640px;height:306px">
+      <h3>repository · github.com/tkipf/gcn @ 39a4089</h3>
+      <div id="tree" class="tree mono"></div>
+      <div id="findings" class="abs" style="left:370px;top:46px;right:18px;font-size:14px"></div>
+    </div>
+    <div id="claims" class="card" style="left:600px;top:442px;width:640px;height:222px">
+      <h3>claims to check · test accuracy, % · Table 2</h3>
+      <div id="cchips"></div>
+      <div id="rule" class="abs mono" style="left:24px;top:164px;right:20px;font-size:12.5px;color:var(--muted)">
+        read rule <span class="a">Test set results:.*accuracy= ([0-9.]+)</span> × 100 · tolerance ±0.5<br>
+        <span style="font-family:'Segoe UI',sans-serif">claims from ReproLab's benchmark list (gcn) — the arXiv fetch was refused in this run</span></div>
+    </div>
+  </div>
+
+  <!-- 2: build -->
   <div id="s2" class="abs" style="inset:0">
-    <div id="head" class="abs">Repro<span>Lab</span> <span class="m" style="font-weight:400;font-size:14px">· tkipf/gcn · repair mode</span></div>
-    <div id="tag" class="abs">replay of a real recorded run</div>
-    <div id="nodes" class="abs"></div>
-    <div id="panel" class="abs"><h2 id="panelTitle"></h2><div id="panelBody"></div></div>
-    <div id="side" class="abs"><h2>Reproducibility pyramid</h2><div id="pyr"></div>
-      <div id="score" class="abs"></div></div>
-  </div>
-
-  <!-- scene 4: pilot results -->
-  <div id="s4" class="abs" style="inset:0">
-    <div id="head2" class="abs" style="left:32px;top:22px;font-size:18px;font-weight:700">Repro<span style="color:var(--accent)">Lab</span></div>
-    <div id="results" class="abs">
-      <h2>5-paper pilot: README as written vs. ReproLab repair</h2>
-      <p class="sub">highest pyramid level reached · one consumer GPU (GTX 1650) · no LLM used</p>
-      <div class="bars" id="bars"></div>
+    <div id="bterm" class="term" style="left:40px;top:116px;width:800px;height:548px">
+      <div class="tb"><i style="left:14px;background:#f85149"></i><i style="left:32px;background:#d29922"></i><i style="left:50px;background:#3fb950"></i>
+        <span class="mono">docker build · reprolab-env:run-a14bdf13</span><em id="attempt"></em></div>
+      <div id="blog" class="tbody mono"></div>
     </div>
-    <div id="punch" class="abs"></div>
+    <div class="card" style="left:860px;top:116px;width:380px;height:352px">
+      <h3>repairs · deterministic rules</h3><div id="fixes"></div>
+      <div id="fixnote" class="abs" style="left:18px;bottom:12px;font-size:13px;color:var(--muted)">no LLM · the authors' code is never edited</div>
+    </div>
+    <div class="card" style="left:860px;top:484px;width:380px;height:180px">
+      <h3>sandbox</h3><div id="badges"></div>
+    </div>
   </div>
 
-  <div id="foot" class="abs"><span><b>github.com/nuraxcc/ReproLab</b> · open source · runs on your machine</span><span id="footR">numbers compared by code, not by an LLM</span></div>
+  <!-- 3: run -->
+  <div id="s3" class="abs" style="inset:0">
+    <div id="rterm" class="term" style="left:40px;top:116px;width:800px;height:548px">
+      <div class="tb"><i style="left:14px;background:#f85149"></i><i style="left:32px;background:#d29922"></i><i style="left:50px;background:#3fb950"></i>
+        <span class="mono">container · --network none · GPU · gcn/</span><em style="background:rgba(63,185,80,.15);color:var(--ok)">offline</em></div>
+      <div id="rlog" class="tbody mono"></div>
+      <div id="regex" class="abs mono" style="left:16px;font-size:13px;padding:5px 10px;border-radius:8px;background:#1d2a1f;border:1px solid var(--ok);color:var(--ok)">
+        match /Test set results:.*accuracy= ([0-9.]+)/</div>
+    </div>
+    <div class="card" style="left:860px;top:116px;width:380px;height:300px">
+      <h3>val_acc · parsed from stdout</h3>
+      <svg id="chart" class="abs" style="left:16px;top:40px" width="348" height="230"></svg>
+    </div>
+    <div class="card" style="left:860px;top:432px;width:380px;height:232px">
+      <h3>metric captured · test_accuracy</h3>
+      <div id="metric" class="abs" style="left:18px;top:42px;right:18px"></div>
+    </div>
+  </div>
+
+  <!-- 4: check -->
+  <div id="s4" class="abs" style="inset:0">
+    <div class="card" style="left:40px;top:116px;width:800px;height:318px">
+      <h3>results validator · paper vs. reproduced</h3>
+      <div id="ctable" class="abs" style="left:18px;right:18px;top:42px"></div>
+    </div>
+    <div class="card" style="left:40px;top:450px;width:800px;height:214px">
+      <h3>why it is decided by code</h3>
+      <div id="why" class="abs" style="left:22px;right:22px;top:44px;font-size:16px;line-height:1.55"></div>
+    </div>
+    <div class="card" style="left:860px;top:116px;width:380px;height:548px">
+      <h3>reproducibility pyramid</h3>
+      <div id="pyr"></div>
+      <div id="score" class="abs" style="left:0;right:0;bottom:22px;text-align:center"></div>
+    </div>
+  </div>
+
+  <!-- 5: pilot -->
+  <div id="s5" class="abs" style="inset:0">
+    <div class="abs" style="left:40px;top:118px;font-size:15px;color:var(--muted)">highest pyramid level · one consumer GPU (GTX 1650) · no LLM used</div>
+    <div id="pbarsWrap" class="abs" style="left:80px;right:40px;top:170px;height:340px"></div>
+    <div id="punch" class="abs" style="left:40px;right:40px;top:560px;text-align:center;font-size:21px"></div>
+    <div id="cta" class="abs" style="left:40px;right:40px;top:606px;text-align:center;font-size:17px;color:var(--muted)"></div>
+  </div>
+
+  <div id="flyers"></div>
+  <div id="foot" class="abs"><span><b>github.com/nuraxcc/ReproLab</b> · MIT · runs on your machine</span>
+    <span>replay of recorded run run-a14bdf13 · every line and number is real</span></div>
 </div>
 
+<script src="run-log.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
 const clamp = x => Math.max(0, Math.min(1, x));
 const seg = (t, a, b) => clamp((t - a) / (b - a));
 const ease = x => 1 - Math.pow(1 - x, 3);
-const fade = (el, o, dy = 0) => { el.style.opacity = o; el.style.transform = `translateY(${(1 - o) * dy}px)`; };
-
-// --- узлы конвейера ---
-const AGENTS = [
-  ["Repo Analyzer", "clone · entrypoints"], ["Paper Parser", "claims"], ["Env Builder", "Docker · repair"],
-  ["Experiment Runner", "repeats · budget"], ["Results Validator", "claim ↔ number"], ["Scorer", "pyramid · score"],
-];
-const NODE_W = 132, GAP = (896 - NODE_W * 6) / 5;
-const nodesEl = $("nodes");
-const sandbox = document.createElement("div");
-sandbox.id = "sandbox"; sandbox.className = "abs";
-sandbox.style.left = (2 * (NODE_W + GAP) - 10) + "px"; sandbox.style.width = (2 * NODE_W + GAP + 20) + "px";
-sandbox.style.top = "-12px"; sandbox.style.height = "86px";
-sandbox.innerHTML = "<span>Docker sandbox · no network at run time · no secrets</span>";
-nodesEl.appendChild(sandbox);
-const nodeEls = AGENTS.map(([name, sub], i) => {
-  if (i > 0) {
-    const a = document.createElement("div"); a.className = "arrow";
-    a.style.left = (i * (NODE_W + GAP) - GAP) + "px"; a.style.width = GAP + "px"; nodesEl.appendChild(a);
-  }
-  const n = document.createElement("div"); n.className = "node";
-  n.style.left = i * (NODE_W + GAP) + "px";
-  n.innerHTML = `${name}<small>${sub}</small>`; nodesEl.appendChild(n); return n;
-});
-
-// --- журнал Env Builder (run-a14bdf13, события attempt_*/fix_applied/imports_checked) ---
-const ENV_LOG = [
-  ["x", "✗ attempt 1 · Python 3.11", "tensorflow==1.15.4 has wheels only for cp35–cp37"],
-  ["fix", "→ fix: Python 3.11 → 3.7", ""],
-  ["x", "✗ attempt 2", "numpy==1.15.4 conflicts with tensorflow 1.15.4"],
-  ["fix", "→ fix: numpy>=1.16,<1.19", "(required by tensorflow)"],
-  ["x", "✗ attempt 3", "setuptools==40.6.3 too old"],
-  ["fix", "→ fix: setuptools>=41.0", "(required by tensorflow)"],
-  ["x", "✗ import tensorflow", "protobuf 4.x breaks old *_pb2 code"],
-  ["fix", "→ fix: protobuf<3.20", ""],
-  ["ok", "✓ attempt 5 · import tensorflow OK", ""],
-];
-const CLAIMS = [ // results_validator claim_checked
-  ["Cora", 81.5, 81.6, true], ["Citeseer", 70.3, 71.3, false], ["Pubmed", 79.0, 78.6, true],
-];
-const LEVELS = ["L0 repo analyzed", "L1 dependencies install", "L2 imports work", "L3 entrypoint starts", "L4 experiment completes", "L5 all claims match"];
-const pyr = $("pyr");
-const lvlEls = LEVELS.map((name, i) => {
-  const d = document.createElement("div"); d.className = "lvl";
-  const w = 270 - i * 22; d.style.width = w + "px"; d.style.marginLeft = (-w / 2) + "px";
-  d.style.top = (222 - i * 35) + "px"; d.textContent = name; pyr.appendChild(d); return d;
-});
-
-// --- итоги пилота (results/mini-v2/summary.md) ---
-const PILOT = [["GCN", 0, 4], ["SGC", 1, 4], ["DGI", 1, 4], ["Forward-Forward", 1, 5], ["airbench", 3, 3]];
-const bars = $("bars"); const H = 220, UNIT = H / 5;
-for (let l = 0; l <= 5; l++) {
-  const g = document.createElement("div"); g.className = "grid"; g.style.bottom = (30 + l * UNIT) + "px";
-  g.innerHTML = `<span>L${l}</span>`; bars.appendChild(g);
-}
-bars.insertAdjacentHTML("beforeend",
-  `<div class="legend"><i style="background:#6e7681"></i>README as written<i style="background:var(--accent)"></i>ReproLab repair</div>`);
-const barEls = PILOT.map(([name], i) => {
-  const g = document.createElement("div"); g.className = "grp"; g.style.left = (40 + i * 172) + "px";
-  g.innerHTML = `<div class="bar" style="left:0;background:#6e7681"><i></i></div>
-    <div class="bar" style="left:64px;background:var(--accent)"><i></i></div><div class="glabel">${name}</div>`;
-  bars.appendChild(g); return g.querySelectorAll(".bar");
-});
+const inout = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const show = (el, o) => { el.style.opacity = o; el.style.visibility = o > 0.001 ? "visible" : "hidden"; };
 
 // --- таймлайн (секунды) ---
-const T = { title: 0, pipe: 3.2, env: 5.2, envEnd: 10.4, run: 10.6, val: 12.4, score: 15.4, res: 17.6, end: 24 };
+const T = { read: 2.8, build: 8.2, run: 15.4, check: 23.0, pilot: 28.2, end: 35.0 };
+
+// --- верхняя полоса агентов ---
+const AGENTS = ["Repo Analyzer", "Paper Parser", "Env Builder", "Experiment Runner", "Results Validator", "Scorer"];
+const pillEls = AGENTS.map((name, i) => {
+  const p = document.createElement("div"); p.className = "pill"; p.style.left = (316 + i * 156) + "px";
+  p.innerHTML = `<i></i>${name}`; $("pills").appendChild(p); return p;
+});
+const STEPS = [
+  [T.read, "1 · READ", "scan the repository, collect the paper's claims"],
+  [T.build, "2 · BUILD", "rebuild the 2019 environment, repair it with rules"],
+  [T.run, "3 · RUN", "train offline in Docker, read the metric from stdout"],
+  [T.check, "4 · CHECK", "compare numbers in code, place the run on the pyramid"],
+  [T.pilot, "5 · PILOT", "5 papers: README as written vs. ReproLab repair"],
+];
+
+// --- 1: статья (серые строки — текст, числа — только строка GCN из Table 2) ---
+const PB = [[132, 440], [148, 470], [164, 410], [180, 455], [196, 300], [220, 460], [236, 430], [252, 380],
+  [496, 470], [512, 440], [528, 300]];
+$("pbars").innerHTML = PB.map(([y, w]) => `<div style="left:24px;top:${y}px;width:${w}px"></div>`).join("");
+const COLS = [["Method", 24], ["Citeseer", 250], ["Cora", 330], ["Pubmed", 410]];
+let pt = COLS.map(([n, x], i) => `<div class="tcell" style="left:${i ? x : x}px;top:312px;${i ? "" : "text-align:left;width:150px;"}font:700 13px Georgia,serif;color:#1d1b17">${n}</div>`).join("");
+for (let r = 0; r < 4; r++) {
+  pt += `<div class="bars"><div style="left:24px;top:${342 + r * 26}px;width:${110 + (r * 37) % 60}px;background:#d8d3c6"></div>` +
+    [250, 330, 410].map(x => `<div style="left:${x + 34}px;top:${342 + r * 26}px;width:36px;background:#d8d3c6"></div>`).join("") + "</div>";
+}
+pt += `<div id="gcnrow" class="abs" style="left:14px;right:14px;top:440px;height:30px;border-radius:6px"></div>
+  <div class="tcell" style="left:24px;top:445px;text-align:left;width:200px;font:700 14px Georgia,serif;color:#1d1b17">GCN (this paper)</div>`;
+const PAPER = [["gcn_citeseer", 70.3, 250], ["gcn_cora", 81.5, 330], ["gcn_pubmed", 79.0, 410]];
+pt += PAPER.map(([id, v, x]) => `<div id="p_${id}" class="tcell" style="left:${x}px;top:445px;font:700 15px Georgia,serif;color:#1d1b17">${v.toFixed(1)}</div>`).join("");
+$("ptable").innerHTML = pt;
+
+// репозиторий (framework_detected: 4 из 8 файлов импортируют tensorflow)
+const TREE = [
+  ["gcn/", ""], ["├─ data/", ""], ["├─ __init__.py", ""], ["├─ inits.py", "tf"], ["├─ layers.py", "tf"],
+  ["├─ metrics.py", "tf"], ["├─ models.py", ""], ["├─ train.py", "entry"], ["└─ utils.py", ""],
+  ["requirements.txt", "pins"], ["setup.py", "deps"],
+];
+const TAGS = {
+  tf: ["imports tensorflow", "rgba(210,153,34,.15)", "var(--warn)"], entry: ["entrypoint", "rgba(88,166,255,.15)", "var(--accent)"],
+  pins: ["5 pins", "rgba(188,140,255,.15)", "var(--violet)"], deps: ["deps", "rgba(139,148,158,.15)", "var(--muted)"],
+};
+const CLAIMS = [["gcn_cora", "Cora", 81.5, 81.6], ["gcn_citeseer", "Citeseer", 70.3, 71.3], ["gcn_pubmed", "Pubmed", 79.0, 78.6]];
+$("cchips").innerHTML = CLAIMS.map(([id, name], i) =>
+  `<div class="cchip" id="c_${id}" style="left:${24 + i * 204}px"><b>${name}</b><span>&nbsp;</span></div>`).join("");
+
+// --- 2: сборка (attempt_failed / fix_applied / imports_checked из trace) ---
+const B = T.build;
+const BLOG = [
+  [0.1, "cmd", "$ reprolab run --repo https://github.com/tkipf/gcn --arxiv 1609.02907"],
+  [0.35, "m", "requirements.txt  networkx==2.2 scipy==1.1.0 setuptools==40.6.3 numpy==1.15.4 tensorflow==1.15.4"],
+  [0.6, "a", "▶ attempt 1 · python 3.11"],
+  [0.8, "m", "  > [stage-0 4/8] RUN sh /opt/reprolab/install.sh"],
+  [1.05, "x", "  hint: You require CPython 3.11 (`cp311`), but we only found wheels for `tensorflow`"],
+  [1.1, "x", "  (v1.15.4) with the following Python ABI tags: `cp35m`, `cp36m`, `cp37m`"],
+  [1.35, "fix", "  ⚙ fix 1: python 3.11 -> 3.7"],
+  [1.75, "a", "▶ attempt 2 · python 3.7"],
+  [2.05, "x", "  ╰─▶ Because tensorflow==1.15.4 depends on numpy>=1.16.0,<1.19.0 and you"],
+  [2.1, "x", "      … requirements are unsatisfiable."],
+  [2.35, "fix", "  ⚙ fix 2: numpy==1.15.4 -> numpy>=1.16.0,<1.19.0 (required by tensorflow==1.15.4)"],
+  [2.75, "a", "▶ attempt 3 · python 3.7"],
+  [3.0, "x", "  ╰─▶ Because tensorboard==1.15.0 depends on setuptools>=41.0.0 and"],
+  [3.05, "x", "      tensorflow==1.15.4 depends on tensorboard>=1.15.0,<1.16.0, we can"],
+  [3.1, "x", "      conclude that tensorflow==1.15.4 depends on setuptools>=41.0.0."],
+  [3.35, "fix", "  ⚙ fix 3: setuptools==40.6.3 -> setuptools>=41.0.0 (required by tensorflow==1.15.4)"],
+  [3.75, "a", "▶ attempt 4 · python 3.7"],
+  [3.9, "dl", ""],
+  [4.95, "ok", "  image ready · reprolab-env:run-a14bdf13-a4"],
+  [5.1, "m", "  $ python -c 'import tensorflow'"],
+  [5.3, "x", "  TypeError: Descriptors cannot not be created directly."],
+  [5.55, "fix", "  ⚙ fix 4: added protobuf>=3.0.0,<3.20 (old *_pb2 code predates protobuf 4.x)"],
+  [5.95, "a", "▶ attempt 5 · python 3.7"],
+  [6.3, "ok", "  ✓ import tensorflow    ✓ gcn.models    ✓ gcn.utils"],
+  [6.6, "okb", "environment ready · 5 attempts · 0 LLM calls"],
+];
+// build_progress попытки 4: скачано / всего, ещё в очереди
+const DL = [[0, "grpcio h5py numpy scipy tensorboard tensorflow"], [13.6, "numpy scipy tensorflow"],
+  [33.8, "scipy tensorflow"], [64.9, "tensorflow"], [175.4, ""]];
+const ERR_AT = [1.05, 2.05, 3.0, 5.3];
+const ATTEMPT_AT = [0.6, 1.75, 2.75, 3.75, 5.95];
+const FIXES = [
+  [1.35, "python 3.11 → 3.7", "tensorflow 1.15.4 has wheels only for cp35–cp37"],
+  [2.35, "numpy 1.15.4 → >=1.16.0,<1.19.0", "required by tensorflow==1.15.4"],
+  [3.35, "setuptools 40.6.3 → >=41.0.0", "required via tensorboard 1.15"],
+  [5.55, "+ protobuf>=3.0.0,<3.20", "TypeError: Descriptors cannot … created directly"],
+];
+$("fixes").innerHTML = FIXES.map(([, a, b], i) =>
+  `<div class="fixc" id="fx${i}" style="top:${42 + i * 70}px"><b><i>${i + 1}</i>${esc(a)}</b><small>${esc(b)}</small></div>`).join("");
+const BADGES = [[0.2, "network", "off while the experiment runs"], [0.5, "secrets", "none inside the container"],
+  [0.8, "authors' code", "untouched, helper files only"]];
+$("badges").innerHTML = BADGES.map(([, a, b], i) =>
+  `<div class="badge" id="bd${i}" style="top:${40 + i * 42}px"><b>✓</b>${a}<span class="m" style="margin-left:8px">${b}</span></div>`).join("");
+
+// --- 3: запуск ---
+const R = T.run;
+const EPOCHS = RUN_LOG.filter(l => l.startsWith("Epoch"));
+const WARNS = RUN_LOG.filter(l => l.startsWith("WARNING"));
+const TEST_LINE = RUN_LOG.find(l => l.startsWith("Test set"));
+const VAL = EPOCHS.map(l => [parseInt(l.slice(7, 11), 10), parseFloat(l.match(/val_acc= ([0-9.]+)/)[1])]);
+const CMD = "$ python train.py --dataset cora";
+
+// --- 4: пирамида ---
+const LEVELS = ["repo analyzed", "dependencies install", "imports work", "entrypoint starts", "experiment completes", "all claims match"];
+$("pyr").innerHTML = LEVELS.map((name, i) => {
+  const w = 340 - i * 30;
+  return `<div class="lvl" id="lv${i}" style="width:${w}px;margin-left:${-w / 2}px;top:${370 - i * 54}px"><b>L${i}</b>${name}</div>`;
+}).join("");
+
+// --- 5: пилот (results/mini-v2/summary.md) ---
+const PILOT = [["GCN", 0, 4], ["SGC", 1, 4], ["DGI", 1, 4], ["Forward-Forward", 1, 5], ["airbench", 3, 3]];
+const PH = 260, UNIT = PH / 5;
+let ph = "";
+for (let l = 0; l <= 5; l++) ph += `<div class="grid" style="bottom:${34 + l * UNIT}px"><span>L${l}</span></div>`;
+ph += `<div class="abs" style="right:0;top:-34px;font-size:14px;color:var(--muted)"><i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:#6e7681;margin:0 6px -1px 0"></i>README as written
+  <i style="display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--accent);margin:0 6px -1px 18px"></i>ReproLab repair</div>`;
+ph += PILOT.map(([name], i) => `<div class="grp" style="left:${20 + i * 228}px"><div class="pbar" id="pn${i}" style="left:0;background:#6e7681"><i></i></div>
+  <div class="pbar" id="pr${i}" style="left:80px;background:var(--accent)"><i></i></div><div class="glabel">${name}</div></div>`).join("");
+$("pbarsWrap").innerHTML = ph;
+
+// летящие значки: позиция считается по реальным прямоугольникам элементов
+function center(el) {
+  const r = el.getBoundingClientRect(), s = $("stage").getBoundingClientRect();
+  return [r.left - s.left + r.width / 2, r.top - s.top + r.height / 2];
+}
+function flyer(html, from, to, k, extra = "") {
+  if (k <= 0 || k >= 1) return "";
+  const e = inout(k), x = from[0] + (to[0] - from[0]) * e, y = from[1] + (to[1] - from[1]) * e - Math.sin(Math.PI * e) * 70;
+  return `<div class="flyer" style="left:${x}px;top:${y}px;font-size:${18 + 8 * e}px;${extra}">${html}</div>`;
+}
+
+function termLines(lines, max) { return lines.slice(Math.max(0, lines.length - max)); }
 
 function render(t) {
-  // сцена 1
-  const s1 = 1 - seg(t, T.pipe - 0.5, T.pipe);
-  $("s1").style.opacity = s1;
-  // заголовок виден с первого кадра: без автоплея GIF показывает именно его
-  fade($("title"), 1, 0);
-  fade($("chipPaper"), ease(seg(t, 1.2, 1.8)), 16);
-  fade($("chipRepo"), ease(seg(t, 1.6, 2.2)), 16);
+  let fly = "";
+  // сцены: плавная смена
+  const vis = (a, b) => seg(t, a, a + 0.3) * (1 - seg(t, b - 0.3, b));
+  show($("s0"), 1 - seg(t, T.read - 0.4, T.read));
+  show($("s1"), vis(T.read, T.build));
+  show($("s2"), vis(T.build, T.run));
+  show($("s3"), vis(T.run, T.check));
+  show($("s4"), vis(T.check, T.pilot));
+  show($("s5"), seg(t, T.pilot, T.pilot + 0.3));
+  const barOn = seg(t, T.read - 0.4, T.read);
+  show($("bar"), barOn); show($("step"), barOn);
+  const st = STEPS.filter(s => t >= s[0] - 0.2).pop() || STEPS[0];
+  $("step").innerHTML = `<b>${st[1]}</b>${st[2]}`;
 
-  // сцены 2-3
-  const s2 = seg(t, T.pipe - 0.3, T.pipe + 0.3) * (1 - seg(t, T.res - 0.5, T.res));
-  $("s2").style.opacity = s2;
   // активный агент
-  const active = t < T.pipe + 0.9 ? 0 : t < T.env ? 1 : t < T.run ? 2 : t < T.val ? 3 : t < T.score ? 4 : 5;
-  nodeEls.forEach((n, i) => {
-    const appear = ease(seg(t, T.pipe + i * 0.12, T.pipe + 0.4 + i * 0.12));
-    n.style.opacity = appear;
-    const done = i < active, on = i === active;
-    n.style.borderColor = on ? "var(--accent)" : done ? "var(--ok)" : "var(--line)";
-    n.style.boxShadow = on ? `0 0 ${10 + 6 * Math.sin(t * 6)}px rgba(88,166,255,.55)` : "none";
-    n.style.background = on ? "#1c2a3f" : "var(--panel)";
+  const act = t < T.read + 3.0 ? 0 : t < T.build ? 1 : t < T.run ? 2 : t < T.check ? 3 : t < T.check + 2.4 ? 4 : t < T.pilot ? 5 : 6;
+  pillEls.forEach((p, i) => {
+    const on = i === act, done = i < act;
+    p.style.borderColor = on ? "var(--accent)" : done ? "rgba(63,185,80,.6)" : "var(--line)";
+    p.style.color = on ? "var(--text)" : done ? "var(--ok)" : "var(--muted)";
+    p.style.background = on ? "#15253b" : "var(--panel2)";
+    p.style.boxShadow = on ? `0 0 ${12 + 6 * Math.sin(t * 7)}px rgba(88,166,255,.55)` : "none";
+    p.querySelector("i").textContent = done ? "✓" : on ? "●" : "";
   });
-  sandbox.style.opacity = ease(seg(t, T.env - 0.4, T.env + 0.2));
 
-  // панель
-  let title = "", body = "";
-  if (t < T.env) {
-    title = "Repo Analyzer · Paper Parser";
-    const rows = [
-      ["m", "cloned tkipf/gcn @ 39a4089 · framework: tensorflow"],
-      ["m", "entrypoint: gcn/train.py · requirements.txt (5 pins)"],
-      ["m", "claims: test accuracy, Table 2 — Cora 81.5 · Citeseer 70.3 · Pubmed 79.0"],
-    ];
-    body = rows.map(([c, s], i) => `<div class="row ${c}" style="opacity:${seg(t, T.pipe + 0.6 + i * 0.4, T.pipe + 0.9 + i * 0.4)}">${s}</div>`).join("");
-  } else if (t < T.run) {
-    title = "Env Builder · deterministic repair, authors' code untouched";
-    const per = (T.envEnd - T.env - 0.6) / ENV_LOG.length;
-    body = ENV_LOG.map(([c, a, b], i) => {
-      const o = seg(t, T.env + 0.3 + i * per, T.env + 0.3 + i * per + 0.25);
-      return `<div class="row ${c}" style="opacity:${o}">${a} <span class="m">${b}</span></div>`;
-    }).join("") + `<div class="row m" style="margin-top:10px;opacity:${seg(t, T.envEnd - 0.4, T.envEnd)}">5 build attempts · 0 LLM calls · fixes come from rules</div>`;
-  } else if (t < T.val) {
-    title = "Experiment Runner · offline, GPU";
-    const cmds = ["cora", "citeseer", "pubmed"];
-    body = cmds.map((d, i) => {
-      const o = seg(t, T.run + 0.2 + i * 0.45, T.run + 0.45 + i * 0.45);
-      return `<div class="row mono" style="opacity:${o}">$ python train.py --dataset ${d} <span class="ok">✓ ×2</span></div>`;
-    }).join("") + `<div class="row m" style="margin-top:10px;opacity:${seg(t, T.run + 1.5, T.run + 1.8)}">identical repeats → deterministic, stopped after 2 of 5</div>`;
-  } else {
-    title = "Results Validator · paper vs. reproduced";
-    const rows = CLAIMS.map(([name, p, r, ok], i) => {
-      const o = seg(t, T.val + 0.3 + i * 0.6, T.val + 0.6 + i * 0.6);
-      const st = ok ? `<span class="ok">✓ pass</span>` : `<span class="x">✗ Δ 1.0 &gt; 0.5</span>`;
-      return `<tr style="opacity:${o}"><td>${name}</td><td class="n">${p.toFixed(1)}</td><td class="n mono">${r.toFixed(1)}</td><td>${st}</td></tr>`;
+  // ---------- 1: READ ----------
+  if (t > T.read - 0.5 && t < T.build + 0.2) {
+    const r0 = T.read;
+    const by = -60 + 620 * inout(seg(t, r0 + 0.5, r0 + 3.0));
+    $("beam").style.top = by + "px";
+    $("beam").style.opacity = seg(t, r0 + 0.4, r0 + 0.6) * (1 - seg(t, r0 + 3.0, r0 + 3.3));
+    const hit = seg(t, r0 + 2.05, r0 + 2.35);
+    $("gcnrow").style.background = `rgba(88,166,255,${0.22 * hit})`;
+    $("gcnrow").style.outline = hit > 0 ? `2px solid rgba(88,166,255,${hit})` : "none";
+    // дерево: курсор сканирования
+    const cur = Math.floor(seg(t, r0 + 0.3, r0 + 2.4) * TREE.length);
+    $("tree").innerHTML = TREE.map(([name, tag], i) => {
+      const seen = i < cur || t > r0 + 2.4, here = i === cur && t < r0 + 2.4;
+      const tg = tag && seen ? `<em style="background:${TAGS[tag][1]};color:${TAGS[tag][2]}">${TAGS[tag][0]}</em>` : "";
+      return `<div style="top:${46 + i * 22}px;color:${seen ? "var(--text)" : "var(--dim)"};${here ? "background:#1d2b40;border-radius:4px;padding:0 6px;margin-left:-6px" : ""}">${name}${tg}</div>`;
     }).join("");
-    body = `<table><tr><th>claim (test acc., %)</th><th class="n">paper</th><th class="n">reproduced</th><th>tolerance ±0.5</th></tr>${rows}</table>
-      <div class="row m" style="margin-top:12px;white-space:normal;opacity:${seg(t, T.val + 2.2, T.val + 2.5)}">Citeseer is off by 1 point in both runs — a real discrepancy, not noise.</div>`;
+    const F = [
+      [r0 + 1.0, "framework", "tensorflow <span class='m'>(4 of 8 files)</span>"],
+      [r0 + 1.9, "entrypoint", "<span class='mono'>gcn/train.py</span>"],
+      [r0 + 2.3, "dependencies", "requirements.txt · setup.py"],
+      [r0 + 2.6, "README command", "<span class='mono'>python train.py</span>"],
+    ];
+    $("findings").innerHTML = F.map(([at, k, v]) => `<div style="opacity:${seg(t, at, at + 0.25)};margin-bottom:12px">
+      <div class="m" style="font-size:12px;text-transform:uppercase;letter-spacing:.6px">${k}</div><div>${v}</div></div>`).join("");
+    // числа из таблицы летят в карточки claim
+    CLAIMS.forEach(([id, , paper], i) => {
+      const order = PAPER.findIndex(p => p[0] === id);
+      const a = r0 + 2.45 + order * 0.28, k = seg(t, a, a + 0.85);
+      const chip = $("c_" + id), span = chip.querySelector("span");
+      span.textContent = k >= 1 ? paper.toFixed(1) : " ";
+      chip.style.borderStyle = k >= 1 ? "solid" : "dashed";
+      chip.style.borderColor = k >= 1 ? "var(--accent)" : "var(--line)";
+      chip.style.boxShadow = k >= 1 ? `0 0 ${18 * (1 - seg(t, a + 0.85, a + 1.6))}px rgba(88,166,255,.7)` : "none";
+      if (t < T.build) fly += flyer(paper.toFixed(1), center($("p_" + id)), center(span), k);
+    });
+    $("rule").style.opacity = seg(t, r0 + 3.9, r0 + 4.2);
   }
-  $("panelTitle").textContent = title;
-  $("panelBody").innerHTML = body;
 
-  // пирамида: L0 после анализа, L1-L2 после сборки, L3-L4 после запуска; L5 не достигнут
-  const reach = [T.pipe + 0.9, T.envEnd - 0.4, T.envEnd - 0.2, T.run + 0.5, T.val - 0.2];
-  lvlEls.forEach((d, i) => {
-    const k = i < 5 ? ease(seg(t, reach[i], reach[i] + 0.35)) : 0;
-    const failed5 = i === 5 && t > T.score;
-    d.style.background = failed5 ? "rgba(248,81,73,.12)" : k > 0 ? `rgba(63,185,80,${0.18 + 0.12 * k})` : "#21262d";
-    d.style.borderColor = failed5 ? "var(--bad)" : k > 0.5 ? "var(--ok)" : "var(--line)";
-    d.style.color = failed5 ? "var(--bad)" : k > 0.5 ? "var(--text)" : "var(--muted)";
-  });
-  const sc = seg(t, T.score, T.score + 0.6);
-  $("score").style.opacity = sc;
-  $("score").innerHTML = `<b>L4</b> reached · L5 needs every claim · score <b>0.68</b>`;
+  // ---------- 2: BUILD ----------
+  if (t > T.build - 0.5 && t < T.run + 0.2) {
+    const b = t - B;
+    const lines = BLOG.filter(l => b >= l[0]).map(([at, c, s]) => {
+      if (c === "dl") {
+        const k = Math.min(DL.length - 1, Math.floor(seg(b, at, at + 0.95) * DL.length));
+        const [mb, pend] = DL[k], frac = mb / 175.4, n = Math.round(frac * 28);
+        return `<div class="m">  wheels ${"█".repeat(n)}${"░".repeat(28 - n)} ${mb.toFixed(1).padStart(5)} / 175.4 MB  <span class="w">${pend}</span></div>`;
+      }
+      if (c === "cmd") {
+        const n = Math.floor(seg(b, at, at + 0.2) * s.length);
+        return `<div class="cmd">${esc(s.slice(0, n))}</div>`;
+      }
+      const cls = c === "okb" ? "ok" : c;
+      return `<div class="${cls}"${c === "okb" ? ' style="font-weight:700"' : ""}>${esc(s)}</div>`;
+    });
+    $("blog").innerHTML = termLines(lines, 26).join("");
+    // красная вспышка на ошибке
+    const flash = Math.max(0, ...ERR_AT.map(a => (b >= a ? 1 - seg(b, a, a + 0.5) : 0)));
+    const good = seg(b, 6.3, 6.6);
+    $("bterm").style.borderColor = flash > 0.02 ? `rgba(248,81,73,${0.4 + 0.6 * flash})` : good > 0 ? "var(--ok)" : "var(--line)";
+    $("bterm").style.boxShadow = flash > 0.02 ? `0 0 ${30 * flash}px rgba(248,81,73,.6)` : good > 0 ? `0 0 ${24 * good}px rgba(63,185,80,.45)` : "none";
+    const na = ATTEMPT_AT.filter(a => b >= a).length;
+    const att = $("attempt");
+    att.textContent = na ? `attempt ${na} / 5` : "";
+    att.style.background = good > 0 ? "rgba(63,185,80,.18)" : "rgba(248,81,73,.15)";
+    att.style.color = good > 0 ? "var(--ok)" : "var(--bad)";
+    FIXES.forEach(([at], i) => {
+      const k = ease(seg(b, at, at + 0.35)); const el = $("fx" + i);
+      el.style.opacity = k; el.style.transform = `translateX(${(1 - k) * 40}px)`;
+      el.style.boxShadow = k > 0 ? `0 0 ${16 * (1 - seg(b, at + 0.35, at + 1.0))}px rgba(188,140,255,.6)` : "none";
+    });
+    BADGES.forEach(([at], i) => { $("bd" + i).style.opacity = seg(b, at, at + 0.3); });
+  }
 
-  // сцена 4
-  const s4 = seg(t, T.res - 0.2, T.res + 0.4);
-  $("s4").style.opacity = s4;
-  barEls.forEach(([naive, repair], i) => {
-    const [, n, r] = PILOT[i];
-    const kn = ease(seg(t, T.res + 0.4 + i * 0.12, T.res + 1.2 + i * 0.12));
-    const kr = ease(seg(t, T.res + 1.6 + i * 0.15, T.res + 2.5 + i * 0.15));
-    naive.style.height = Math.max(4, n * UNIT * kn) + "px"; naive.querySelector("i").textContent = kn > 0.9 ? "L" + n : "";
-    repair.style.height = Math.max(4, r * UNIT * kr) + "px"; repair.querySelector("i").textContent = kr > 0.9 ? "L" + r : "";
-    repair.style.background = r === 5 ? "var(--ok)" : "var(--accent)";
-    repair.style.opacity = seg(t, T.res + 1.5, T.res + 1.6);
-  });
-  const p = seg(t, T.res + 3.4, T.res + 3.9);
-  $("punch").style.opacity = p;
-  $("punch").innerHTML = `Past imports (≥ L2): <b>1/5</b> as written → <b>5/5</b> with repair · Forward-Forward: <b>98.52%</b> vs 98.64% claimed`;
-  $("foot").style.opacity = 1;
+  // ---------- 3: RUN ----------
+  if (t > T.run - 0.5 && t < T.check + 0.2) {
+    const r = t - R;
+    const lines = [];
+    const nCmd = Math.floor(seg(r, 0.15, 0.75) * CMD.length);
+    lines.push(`<div class="cmd">${esc(CMD.slice(0, nCmd))}${r < 0.95 && Math.floor(r * 4) % 2 === 0 ? "▌" : ""}</div>`);
+    WARNS.forEach((w, i) => { if (r >= 0.95 + i * 0.12) lines.push(`<div class="w">${esc(w)}</div>`); });
+    const ne = Math.floor(seg(r, 1.25, 4.1) * EPOCHS.length);
+    EPOCHS.slice(0, ne).forEach(l => lines.push(`<div>${esc(l)}</div>`));
+    if (r >= 4.2) lines.push(`<div class="m">Optimization Finished!</div>`);
+    let testIdx = -1;
+    if (r >= 4.35) {
+      const pre = TEST_LINE.slice(0, TEST_LINE.indexOf("0.81600")), post = TEST_LINE.slice(pre.length + 7);
+      const hl = seg(r, 4.7, 4.9);
+      lines.push(`<div style="color:var(--text);font-weight:600">${esc(pre)}<span id="acc" class="${hl > 0 ? "hl" : ""}">0.81600</span>${esc(post)}</div>`);
+      testIdx = lines.length - 1;
+    }
+    const vis = termLines(lines, 22);
+    $("rlog").innerHTML = vis.join("");
+    // regex-подсказка над строкой результата
+    const rx = $("regex");
+    rx.style.opacity = seg(r, 4.55, 4.75) * (1 - seg(r, 6.1, 6.2));
+    rx.style.top = (44 + vis.length * 19 + 8) + "px";
+    $("rterm").style.borderColor = r >= 4.35 ? "var(--ok)" : "var(--line)";
+
+    // график val_acc
+    const W = 348, H = 230, px = e => 34 + (e - 1) / 199 * (W - 44), py = v => 12 + (1 - v) * (H - 40);
+    let svg = "";
+    for (const g of [0, 0.25, 0.5, 0.75, 1]) {
+      svg += `<line x1="34" x2="${W - 10}" y1="${py(g)}" y2="${py(g)}" stroke="#1c232c"/><text x="0" y="${py(g) + 4}" fill="#8b949e" font-size="11" font-family="Segoe UI">${g.toFixed(2)}</text>`;
+    }
+    svg += `<text x="${W - 10}" y="${H - 6}" fill="#8b949e" font-size="11" text-anchor="end" font-family="Segoe UI">epoch 1 → 200</text>`;
+    const pts = VAL.slice(0, ne);
+    if (pts.length > 1) {
+      const d = pts.map(([e, v]) => `${px(e).toFixed(1)},${py(v).toFixed(1)}`).join(" ");
+      svg += `<polyline points="${d}" fill="none" stroke="#58a6ff" stroke-width="2.5" stroke-linejoin="round"/>`;
+      const [le, lv] = pts[pts.length - 1];
+      svg += `<circle cx="${px(le)}" cy="${py(lv)}" r="4.5" fill="#58a6ff"/><text x="${Math.min(px(le) + 8, W - 46)}" y="${py(lv) - 10}" fill="#e6edf3" font-size="13" font-weight="700" font-family="Cascadia Code,Consolas">${lv.toFixed(3)}</text>`;
+    }
+    $("chart").innerHTML = svg;
+
+    // захваченная метрика
+    const k = seg(r, 4.95, 5.7);
+    const landed = r >= 5.7;
+    const rows = [
+      [5.75, `<div class="m" style="font-size:13px">raw <span class="mono" style="color:var(--text)">"0.81600"</span> × 100</div>`],
+      [5.75, `<div style="font-size:46px;font-weight:800;line-height:1.1" id="mval">81.6<span style="font-size:22px;color:var(--muted)"> %</span></div>`],
+      [5.95, `<div class="m" style="font-size:14px;margin-top:6px">repeat 2 → 81.6 · identical, deterministic</div>`],
+      [6.1, `<div class="m" style="font-size:14px">also measured: Citeseer <b style="color:var(--text)">71.3</b> · Pubmed <b style="color:var(--text)">78.6</b></div>`],
+    ];
+    $("metric").innerHTML = `<div id="mslot" class="abs" style="left:0;top:22px;width:200px;height:50px"></div>` +
+      rows.map(([at, h]) => `<div style="opacity:${landed ? seg(r, at, at + 0.2) : 0}">${h}</div>`).join("");
+    const acc = $("acc");
+    if (acc && k > 0 && k < 1) fly += flyer("0.81600", center(acc), center($("mslot")), k, "border-color:var(--ok);background:rgba(63,185,80,.2)");
+  }
+
+  // ---------- 4: CHECK ----------
+  if (t > T.check - 0.5 && t < T.pilot + 0.2) {
+    const c = t - T.check;
+    const rows = CLAIMS.map(([, name, paper, rep], i) => {
+      const a = 0.3 + i * 0.5, k = seg(c, a, a + 0.4);
+      const d = rep - paper, ok = Math.abs(d) <= 0.5 + 1e-9;
+      const shake = !ok ? Math.sin(c * 60) * 7 * (1 - seg(c, a + 0.45, a + 1.0)) * (c > a + 0.45 ? 1 : 0) : 0;
+      const shown = (rep * ease(k)).toFixed(1);
+      const verdict = k >= 1 ? (ok ? `<span class="ok">✓ pass</span>` : `<span class="x">✗ fail</span>`) : "";
+      const bg = k >= 1 ? (ok ? "rgba(63,185,80,.06)" : "rgba(248,81,73,.10)") : "transparent";
+      return `<tr style="opacity:${Math.min(1, k * 3)};background:${bg};transform:translateX(${shake}px)"><td>${name}</td>
+        <td class="n">${paper.toFixed(1)}</td><td class="n">${shown}</td>
+        <td class="n ${k >= 1 ? (ok ? "ok" : "x") : ""}">${k >= 1 ? (d >= 0 ? "+" : "−") + Math.abs(d).toFixed(1) : ""}</td>
+        <td class="n m">±0.5</td><td style="font-weight:700">${verdict}</td></tr>`;
+    }).join("");
+    $("ctable").innerHTML = `<table><tr><th>claim · test acc. %</th><th class="n">paper</th><th class="n">reproduced</th><th class="n">Δ</th><th class="n">tolerance</th><th>verdict</th></tr>${rows}</table>`;
+    const W = [
+      [1.9, `<span class="mono">|81.6 − 81.5| = 0.1 ≤ 0.5</span> → pass. <span class="mono">|71.3 − 70.3| = 1.0 &gt; 0.5</span> → fail.`],
+      [2.4, `Citeseer is off by 1.0 point in <b>both</b> runs — a real gap, not noise.`],
+      [2.9, `<span class="m">An LLM may help find claims and fix builds. It never compares the numbers.</span>`],
+    ];
+    $("why").innerHTML = W.map(([at, h]) => `<div style="opacity:${seg(c, at, at + 0.3)}">${h}</div>`).join("");
+    // пирамида: L0–L4 достигнуты, L5 — нет (одна claim не прошла)
+    LEVELS.forEach((_, i) => {
+      const el = $("lv" + i), a = 1.0 + i * 0.32, k = ease(seg(c, a, a + 0.3));
+      if (i < 5) {
+        el.style.background = k > 0 ? `rgba(63,185,80,${0.12 + 0.22 * k})` : "#1a2029";
+        el.style.borderColor = k > 0.5 ? "var(--ok)" : "var(--line)";
+        el.style.color = k > 0.5 ? "var(--text)" : "var(--dim)";
+        el.style.transform = `scale(${1 + 0.06 * Math.sin(Math.PI * seg(c, a, a + 0.3))})`;
+      } else {
+        const f = seg(c, a + 0.2, a + 0.5);
+        el.style.background = f > 0 ? `rgba(248,81,73,${0.14 * f})` : "#1a2029";
+        el.style.borderColor = f > 0.5 ? "var(--bad)" : "var(--line)";
+        el.style.color = f > 0.5 ? "var(--bad)" : "var(--dim)";
+      }
+    });
+    const sc = seg(c, 3.2, 3.9);
+    $("score").style.opacity = seg(c, 3.0, 3.2);
+    $("score").innerHTML = `<div style="font-size:44px;font-weight:800">L4</div>
+      <div class="m" style="font-size:14px">experiment completes · 2 / 3 claims match</div>
+      <div style="margin-top:8px;font-size:15px">recorded score <b class="mono">${(0.68 * ease(sc)).toFixed(2)}</b></div>`;
+  }
+
+  // ---------- 5: PILOT ----------
+  if (t > T.pilot - 0.5) {
+    const p = t - T.pilot;
+    PILOT.forEach(([, n, r], i) => {
+      const kn = ease(seg(p, 0.3 + i * 0.1, 1.0 + i * 0.1)), kr = ease(seg(p, 1.2 + i * 0.14, 2.0 + i * 0.14));
+      const pn = $("pn" + i), pr = $("pr" + i);
+      pn.style.height = Math.max(5, n * UNIT * kn) + "px"; pn.querySelector("i").textContent = kn > 0.9 ? "L" + n : "";
+      pr.style.height = Math.max(5, r * UNIT * kr) + "px"; pr.querySelector("i").textContent = kr > 0.9 ? "L" + r : "";
+      pr.style.background = r === 5 ? "var(--ok)" : "var(--accent)";
+      pr.style.opacity = seg(p, 1.1, 1.2);
+    });
+    $("punch").style.opacity = seg(p, 2.9, 3.3);
+    $("punch").innerHTML = `Past imports (≥ L2): <b style="color:var(--muted)">1 / 5</b> as written → <b class="ok">5 / 5</b> with repair · Forward-Forward <b class="ok">98.52%</b> vs 98.64% claimed`;
+    $("cta").style.opacity = seg(p, 3.6, 4.0);
+    $("cta").innerHTML = `N = 5 is a pilot, not a study · <b style="color:var(--text)">github.com/nuraxcc/ReproLab</b> · open source`;
+  }
+
+  $("flyers").innerHTML = fly;
 }
 window.render = render;
 window.DURATION = T.end;
-render(location.hash ? parseFloat(location.hash.slice(1)) : T.end);
+render(location.hash ? parseFloat(location.hash.slice(1)) : 0);
 </script>
 </body>
 </html>

@@ -57,6 +57,29 @@ jobs:
         # `@pytest.mark.docker` and are deselected here.
         run: pytest -q -m "not docker"
 
+  audit:
+    name: dependency audit (pip-audit)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+
+      - name: Resolve runtime dependencies (with the optional llm extra)
+        run: uv pip compile pyproject.toml --extra llm --python-version 3.12 --quiet -o "$RUNNER_TEMP/runtime.txt"
+
+      - name: pip-audit (known vulnerabilities in the resolved set)
+        run: uvx pip-audit==2.10.1 --strict --no-deps --disable-pip --progress-spinner off -r "$RUNNER_TEMP/runtime.txt"
+
   package:
     name: build wheel + check package data
     runs-on: ubuntu-24.04

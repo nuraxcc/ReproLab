@@ -6,6 +6,14 @@ All notable changes to this project are documented here. Format:
 
 ## [Unreleased]
 
+### Added
+- CI job `dependency audit`: `pip-audit` over the resolved runtime dependency set (with the
+  optional `llm` extra); any known vulnerability fails the build.
+- `docs/media/how-it-works.gif` v2: a 35-second replay of run-a14bdf13 that shows the repository
+  scan, the failing and repaired Docker builds, the training log being parsed for the metric, the
+  claim check and the pyramid. Every line is taken from the recorded trace; the scene also renders
+  to 1080p MP4 (`docs/media/explainer/README.md`).
+
 ## [0.1.0] — 2026-12-03
 
 First public alpha. The full pipeline is wired end to end; validation on real papers is ongoing. Expect breaking changes.
