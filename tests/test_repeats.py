@@ -289,3 +289,74 @@ def test_failed_repeat_keeps_complete_exit_code_and_is_not_blocking(tmp_path: Pa
     (run,) = state.runs
     assert run.exit_code == 0  # код полного прогона, а не упавшего повтора
     assert classify(tracer.events).first_blocking is None
+
+
+class ScriptedTimeouts(SeqSandbox):
+    """Full runs listed in `timeouts` (1-based) hit their time limit; records full-run limits."""
+
+    def __init__(self, values: list[str], timeouts: set[int], clock: list[float]) -> None:
+        super().__init__(values)
+        self.timeouts = timeouts
+        self.clock = clock
+        self.limits: list[float] = []
+
+    def exec(
+        self,
+        env_id: str,
+        cmd: list[str],
+        timeout: float,
+        network: bool = False,
+        out_dir: Path | None = None,
+    ) -> ExecResult:
+        name = cmd[2].split(">", 1)[1].split()[0].rsplit("/", 1)[-1]
+        super().exec(env_id, cmd, timeout, network, out_dir)
+        if not name.startswith("experiment"):
+            return ExecResult(exit_code=0, duration_s=0.0)
+        self.limits.append(timeout)
+        if self.full_runs in self.timeouts:
+            self.clock[0] += timeout
+            return ExecResult(exit_code=-1, duration_s=timeout, timed_out=True)
+        self.clock[0] += 10.0
+        return ExecResult(exit_code=0, duration_s=10.0)
+
+
+def test_first_run_gets_only_its_share_of_the_budget(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = [0.0]
+    monkeypatch.setattr("reprolab.agents.experiment_runner.time.monotonic", lambda: clock[0])
+    claims = [
+        CLAIM.model_copy(update={"id": f"c{i}", "command": ["python", f"t{i}.py"]})
+        for i in range(2)
+    ]
+    state = make_state(repeats=1, time_limit_s=600)
+    assert state.paper is not None
+    state = state.model_copy(update={"paper": state.paper.model_copy(update={"claims": claims})})
+    # первая команда упирается в лимит: раньше она съедала весь бюджет, вторая пропускалась
+    sandbox = ScriptedTimeouts(["0.70", "0.71"], timeouts={1}, clock=clock)
+    tracer = Tracer("t")
+    result = ExperimentRunner(sandbox, runs_dir=tmp_path).run(state, tracer)
+
+    assert sandbox.limits[0] == pytest.approx(300.0)
+    assert not any(e["event"] == "experiment_skipped" for e in tracer.events)
+    first, second = result.runs
+    assert first.budget_scaled and second.completed and not second.budget_scaled
+
+
+def test_timed_out_repeat_is_not_budget_scaled_in_event(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = [0.0]
+    monkeypatch.setattr("reprolab.agents.experiment_runner.time.monotonic", lambda: clock[0])
+    sandbox = ScriptedTimeouts(["0.70", "0.71", "0.72"], timeouts={2}, clock=clock)
+    tracer = Tracer("t")
+    state = make_state(repeats=3, time_limit_s=600)
+    result = ExperimentRunner(sandbox, runs_dir=tmp_path).run(state, tracer)
+
+    (run,) = result.runs
+    assert run.repeats_reduced and not run.budget_scaled
+    finished = [e["data"] for e in tracer.events if e["event"] == "experiment_finished"]
+    assert [(f["repeat"], f["timed_out"], f["budget_scaled"]) for f in finished] == [
+        (0, False, False),
+        (1, True, False),
+    ]

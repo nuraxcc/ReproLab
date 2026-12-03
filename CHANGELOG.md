@@ -6,7 +6,7 @@ All notable changes to this project are documented here. Format:
 
 ## [Unreleased]
 
-## [0.1.0] — 2026-11-26
+## [0.1.0] — 2026-12-03
 
 First public alpha. The full pipeline is wired end to end; validation on real papers is ongoing. Expect breaking changes.
 
@@ -56,15 +56,46 @@ First public alpha. The full pipeline is wired end to end; validation on real pa
   constrained to the resolved `name==version` set; if the cache lacks any of it, the cached part
   is installed first and the network fills the gaps. Known limitation: `--prefer-binary` still
   prefers an older wheel over a newer release of the same package that has only an sdist.
+  The Forward-Forward `repair` run in `results/mini-v2` was re-run after this fix; the
+  superseded record is kept in `results/mini-v2/runs.superseded.jsonl`.
 - The resolve-only prefetch also wrote pip's temp files into the 512 MB tmpfs; pip 25.0.1
   (the newest for Python 3.8) still downloads large wheels during `--dry-run`, so CUDA torch hit
   "No space left on device" and the slow fallback ran on every attempt. Resolve now uses the
   disk-backed scratch dir too. Known limitation: the fallback `pip download` re-fetches wheels
   from the index even when the cache has the same file.
+- A claim that passed on a budget-scaled run (cut by the time limit) could still lift the run to
+  L5 when another command completed; such passes now count as partial (`ClaimCheck.budget_scaled`),
+  in the scorer, the trace re-scoring, the server's run list and the live UI.
+- The environment part of the score ranked an image whose imports fail (L1) above a working one
+  (L2): it now counts only once imports work, minus 0.2 for every earlier attempt, including
+  "built but imports fail" ones, so the score never decreases as the pyramid level rises.
+  Recorded traces (`demo/runs/`, `results/`) keep the score computed when they ran; pyramid
+  levels, which all reported results use, are unaffected.
+- The HTML report showed the base tolerance while the verdict used the effective one
+  (`max(tolerance, paper std, 2×SE)`); it now shows the effective tolerance, the base one when
+  different, and "mean of n runs, sd" for repeated runs.
+- With several commands, the first one could use the whole time budget so later commands never
+  ran (their claims `not_run`); each command's first run now gets its share of what is left.
+  The `experiment_finished` event no longer marks a timed-out repeat as `budget_scaled`.
+- `not_run` claims now say why (no command was run, command did not complete, no pattern, metric
+  not in the output) instead of always "metric not found in run output".
+- `reprolab bench --repeat` help and `summary.md` say that statistics count one run per repo and
+  mode; `--budget` help describes it as the overall wall-clock cap it is, not GPU-hours.
 - Benchmark claims: patterns for DGI, airbench (per-run `eval` row) and Forward-Forward
   (`training.final_test=True`) so their claims are actually checked.
 
 ### Security
+- `git clone` runs with git-lfs smudging and credential helpers disabled, so a repository's
+  `.lfsconfig` cannot make the host fetch from an address it chooses or attach your Git
+  credentials; only https and ssh repository URLs are accepted (no `http://` / `git://`).
+- A local repository directory is snapshotted from its git-tracked files only, and secret-looking
+  files (`.env*`, `.netrc`, keys, `gha-creds-*.json`, `.aws/`, `.ssh/`, …) are never copied into
+  the image.
+- Container output is bounded on the host: endless lines are broken at 64 KiB, trace log lines are
+  clipped to 2000 characters, at most 5000 log events per run, and an offline run is stopped when
+  its output directory grows by more than 5 GiB (`stop_reason: output_limit`).
+- The lockfile export runs with memory/CPU limits and a 2 MB output cap and keeps only plain
+  `name==version` lines, also in `export-fix` output.
 - Host-side prefetch accepts only plain PEP 508 requirements (no direct URLs or options).
 - Wheel downloads: host-only directory, no link following, hash-and-copy through one descriptor,
   size cap while downloading, OS file lock, user-owned cache directory, hash-pinned resolver pip.
@@ -75,3 +106,6 @@ First public alpha. The full pipeline is wired end to end; validation on real pa
 ### Not yet
 - Claims are extracted from the paper only with the optional LLM layer enabled.
 - Benchmark results cover a 5-paper pilot; the 30-repo study (M4, `benchmarks/reprolab-30.yaml`) has not run yet.
+
+[Unreleased]: https://github.com/nuraxcc/ReproLab/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/nuraxcc/ReproLab/releases/tag/v0.1.0

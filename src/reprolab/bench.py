@@ -88,34 +88,10 @@ def load_suite(path: Path) -> list[SuiteEntry]:
     return entries
 
 
-def run_input_for(entry: SuiteEntry, mode: str, *, explicit: bool) -> RunInput:
-    """RunInput for a suite entry. `explicit` passes command/workdir/claims from the suite
-    (needed when the suite is not the file the Paper Parser reads by default)."""
-    extra: dict[str, Any] = {}
-    if explicit:
-        claims = []
-        for c in entry.claims:
-            if c.get("metric") is None or c.get("value") is None:
-                continue
-            desc = f"{c['metric']} ({c['source']})" if c.get("source") else str(c["metric"])
-            claims.append(
-                {
-                    k: v
-                    for k, v in {
-                        "id": c.get("id"),
-                        "description": desc,
-                        "metric": c["metric"],
-                        "value": c["value"],
-                        "tolerance": c.get("tolerance"),
-                        "unit": c.get("unit"),
-                        "pattern": c.get("pattern"),
-                        "scale": c.get("scale"),
-                    }.items()
-                    if v is not None
-                }
-            )
-        extra = {"claims": claims, "command": entry.command, "workdir": entry.workdir}
-    return RunInput(repo_url=entry.repo, arxiv_id=entry.arxiv, mode=mode, **extra)
+def run_input_for(entry: SuiteEntry, mode: str) -> RunInput:
+    """RunInput for a suite entry. Claims, commands, data and repeats are not copied here:
+    the agents read the suite entry itself (cli passes the suite path), with all its fields."""
+    return RunInput(repo_url=entry.repo, arxiv_id=entry.arxiv, mode=mode)
 
 
 # --- runs.jsonl ---------------------------------------------------------------------------
@@ -174,7 +150,6 @@ def run_suite(
     out_dir: Path,
     run_fn: RunFn,
     *,
-    explicit: bool,
     resume: bool = False,
     echo: Callable[[str], None] = print,
 ) -> list[dict[str, Any]]:
@@ -205,7 +180,7 @@ def run_suite(
                 }
                 echo(f"[{n}/{total}] {entry.id} {mode} #{rep}: running")
                 try:
-                    run_id, run_dir, level = run_fn(run_input_for(entry, mode, explicit=explicit))
+                    run_id, run_dir, level = run_fn(run_input_for(entry, mode))
                     rec.update(run_id=run_id, run_dir=run_dir.as_posix(), level=level)
                     rec["status"] = "finished"
                 except BenchAborted as exc:
@@ -450,6 +425,12 @@ def build_results(out_dir: Path, *, seed: int = 0, n_boot: int = 10_000) -> dict
             missing.append(f"{sid}/{mode}: {run_dir.as_posix()}")
             continue
         chosen[(sid, mode)] = summarize_run(run_dir)
+    unused = sum(len(by_rep) - 1 for by_rep in finished.values())
+    if unused:
+        notes.append(
+            f"{unused} extra finished repeat(s) are not used in the statistics: each (repo, mode) "
+            "counts once, with the lowest repeat number that finished in both modes."
+        )
     if errors:
         notes.append(f"{errors} (repo, mode, repeat) execution(s) ended with an internal error.")
     if missing:

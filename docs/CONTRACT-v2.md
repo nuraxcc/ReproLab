@@ -1,8 +1,8 @@
-# Contract v2 — user runs, Runner, queue (shared by all developers)
+# Contract v2 — user runs, Runner, queue
 
-Agreed 2026-11-25. Every developer codes against this file. Change it only via the tech lead.
+Agreed 2026-11-25. Developer reference: the data contract between pipeline stages, trace events and server API. Changes go through a PR that updates this file.
 
-## RunInput (src/reprolab/state.py — owner: server dev)
+## RunInput (src/reprolab/state.py)
 ```python
 class ClaimInput(BaseModel):
     id: str | None = None  # auto "c1", "c2"… if empty
@@ -29,7 +29,7 @@ class RunInput(BaseModel):
     time_limit_s: int = 1800  # experiment wall-clock cap (max 7200)
 ```
 
-## Pipeline order (src/reprolab/agents/__init__.py — owner: runner dev)
+## Pipeline order (src/reprolab/agents/__init__.py)
 `default_pipeline(workspace, mode)` → RepoAnalyzer → PaperParser → EnvBuilder → ExperimentRunner → ResultsValidator.
 - naive mode: `EnvBuilder(sandbox, max_attempts=1, fixers=[], repair_imports=False)`.
 - Paper Parser (no LLM yet): claims from `RunInput.claims` (source "user"); else from `benchmarks/reprolab-mini.yaml` entry whose `repo` matches the repo URL (source "benchmark"); else none (source "none", the run continues — L5 cannot be reached). Title: arXiv API `https://export.arxiv.org/api/query?id_list=<id>` (timeout 10 s, optional, failure is a note).
@@ -49,7 +49,7 @@ class RunInput(BaseModel):
 
 Existing events and the record shape `{ts, run_id, agent, event, data}` do not change.
 
-## Server API additions (src/reprolab/server.py — owner: server dev)
+## Server API additions (src/reprolab/server.py)
 - `POST /api/runs` body = RunInput fields (repo_url required). Validation: URL rules as before; claims ≤ 20; pattern compiles and has exactly 1 group, ≤ 200 chars; command ≤ 20 args, each ≤ 200 chars, no shell metachar requirement (argv list, never a shell). → `202 {run_id, position}`.
 - Queue: runs execute one at a time FIFO, max 10 queued → 429 `{error:"queue full"}`. `GET /api/queue` → `[{run_id, repo_url, mode, position, status: queued|running}]`.
 - `POST /api/compare` body = RunInput without mode → enqueues naive then repair → `202 {naive_run_id, repair_run_id}`.
@@ -115,10 +115,10 @@ before (and fails offline if the code needs a download).
 `experiment_runner` also emits `metric_not_found {claim_id, metric, note}` when a pattern did not
 match or timed out (ReDoS guard: line-wise, last 5000 lines, lines ≤ 2000 chars, 5 s per pattern).
 
-## v2.2 LLM (optional layer — owner: LLM dev, `src/reprolab/llm/`)
-Proposed 2026-11-26, pending tech-lead approval. Everything here is a no-op when the layer is disabled.
+## v2.2 LLM (optional layer, `src/reprolab/llm/`)
+Proposed 2026-11-26. Everything here is a no-op when the layer is disabled.
 
-### Construction (owner: runner dev, `agents/__init__.py`)
+### Construction (`agents/__init__.py`)
 ```python
 from reprolab.llm import LLMComponents, build_llm_components
 
@@ -133,7 +133,7 @@ llm: LLMComponents | None = build_llm_components()  # None: no `anthropic` packa
   per-run budget (12 calls total, fixer 3). Runs are sequential (FIFO queue), so one shared
   instance is fine.
 
-### Paper Parser (owner: paper_parser dev)
+### Paper Parser (`agents/paper_parser.py`)
 Source order becomes user → benchmark → llm → none:
 ```python
 elif llm is not None and inp.arxiv_id:
@@ -145,7 +145,7 @@ elif llm is not None and inp.arxiv_id:
   source ("Table 2" | "Text")`. Feed through the existing `self._claim(raw, i)`.
 - `claims_loaded.source == "llm"`. `extract()` itself emits `claims_extracted` (+ `llm_call`).
 
-### Experiment Runner (owner: runner dev)
+### Experiment Runner (`agents/experiment_runner.py`)
 When `RunInput.command is None` **and** at least one claim has no `pattern`:
 ```python
 result = llm.mapper.propose(state.repo, state.paper.claims, tracer=tracer)  # never raises
@@ -160,7 +160,7 @@ for p in result.proposals:  # MappingProposal: claim_id, command, workdir, patte
 - Proposals are already validated (argv rules = `RunInput.command`; script exists; 1 capture group;
   scale ∈ {0.01, 1, 100}). Still run them only via the sandbox argv API, never a shell.
 
-### Env Builder fixers (owner: env dev)
+### Env Builder fixers (`agents/env_builder.py`)
 ```python
 fixers = [*DEFAULT_FIXERS, llm.fixer] if llm else DEFAULT_FIXERS
 import_fixers = [*IMPORT_FIXERS, llm.fixer] if llm else IMPORT_FIXERS
@@ -179,7 +179,7 @@ import_fixers = [*IMPORT_FIXERS, llm.fixer] if llm else IMPORT_FIXERS
 | experiment_runner | mapping_proposed | proposals: [MappingProposal dicts], rejected: [{claim_id, reason}], note |
 | env_builder | llm_fix_proposed | proposal {action, package, spec, python_version, rationale} (strings ≤200), accepted, info |
 
-Report/server owners: `reprolab.llm.summarize_llm_usage(events)` → `{calls, input_tokens,
+Report / server: `reprolab.llm.summarize_llm_usage(events)` → `{calls, input_tokens,
 output_tokens, cache_read_tokens, models}` for a cost line in the report / run summary.
 
 ## v2.3 — budget semantics (2026-12-01, after code review)
@@ -215,3 +215,24 @@ output_tokens, cache_read_tokens, models}` for a cost line in the report / run s
   rebuilt up to 2 times **within the same attempt** (`build_retried{number, retry, reason,
   error}`), also in `naive` mode: it is infrastructure, not repair. Dependency errors are never
   retried this way. The taxonomy codes a failed pull of ReproLab's own base images as `INFRA`.
+
+## v2.5 — pre-release reviews (2026-12-03)
+- `ClaimCheck.budget_scaled` (new, also in `claim_checked`): the value came from a budget-scaled
+  run. Such a PASS never gives L5: the run stays L4 with `level5_partial`. The pyramid,
+  `taxonomy.effective_level`, the server summary (`claims_scaled`, new) and the live UI apply it.
+- Score `env` = 1 − 0.2 × (attempts before the working one) once `imports_ok`, otherwise 0;
+  attempts whose image built but failed the imports check count as failed.
+- `not_run` reasons: `no command was run for this claim (time budget or command limit)`,
+  `its command did not complete`, `no pattern or metric to read the value from the output`,
+  `metric not found in run output`.
+- A command's **first** full run gets `left / (commands not yet started)` of the shared budget
+  (not all of it), so every command gets a first run. `experiment_finished.budget_scaled`
+  matches `RunResult` (only a timed-out first run).
+- Output limits: a line without `\n` is broken at 64 KiB; `experiment_log` lines are clipped to
+  2000 characters; at most 5000 `experiment_log` events per run, then one
+  `log_truncated{note}` event (the full log stays in the run directory). An offline run whose output directory grows by more than 5 GiB is
+  stopped: `experiment_finished.stop_reason = "output_limit"` (counted like a timeout).
+- A local repository directory is copied from its git-tracked files (or the whole directory
+  if it is not a git work tree), never secret-looking files; the build trace gets
+  `build_progress{phase: "local_snapshot", mode, files?, skipped_secret}`.
+- Repository URLs: https or ssh only.

@@ -445,12 +445,27 @@ def _render_claims(d: Digest, report: dict[str, Any]) -> str:
         status = str(c.get("status") or "")
         passed += status == "pass"
         unit = f" {esc(info['unit'])}" if _str(info.get("unit")) else ""
-        reason = f'<div class="muted">{esc(c.get("reason"))}</div>' if c.get("reason") else ""
+        notes = [str(c["reason"])] if c.get("reason") else []
+        if c.get("budget_scaled"):
+            notes.append("value from a budget-scaled run: counts as partial, not L5")
+        reason = "".join(f'<div class="muted">{esc(n)}</div>' for n in notes)
+        # вердикт считается по эффективному допуску; базовый показываем, если он отличается
+        tol, eff = c.get("tolerance"), c.get("effective_tolerance")
+        shown = eff if isinstance(eff, int | float) else tol
+        tol_cell = f"&plusmn;{fmt_num(shown)}"
+        if isinstance(eff, int | float) and isinstance(tol, int | float) and eff > tol:
+            tol_cell += f'<div class="muted">base &plusmn;{fmt_num(tol)}</div>'
+        n_runs, std = c.get("n_runs"), c.get("std")
+        runs_note = ""
+        if isinstance(n_runs, int) and n_runs > 1:
+            spread = f", sd {fmt_num(std)}" if isinstance(std, int | float) else ""
+            runs_note = f'<div class="muted">mean of {n_runs} runs{spread}</div>'
         body.append(
             f"<tr><td>{esc(info.get('description') or cid)}{reason}</td>"
-            f'<td class="n">{fmt_num(paper)}{unit}</td><td class="n">{fmt_num(got)}</td>'
+            f'<td class="n">{fmt_num(paper)}{unit}</td>'
+            f'<td class="n">{fmt_num(got)}{runs_note}</td>'
             f'<td class="n">{"&mdash;" if delta is None else esc(f"{delta:+.4g}")}</td>'
-            f'<td class="n">&plusmn;{fmt_num(c.get("tolerance"))}</td>'
+            f'<td class="n">{tol_cell}</td>'
             f'<td><span class="badge {_STATUS_CLASS.get(status, "muted")}">{esc(status)}</span>'
             "</td></tr>"
         )

@@ -2,7 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from reprolab.agents import ResultsValidator
-from reprolab.schemas import Claim, ClaimStatus, PyramidLevel
+from reprolab.schemas import Claim, ClaimStatus, EnvAttempt, EnvSpec, PyramidLevel
 from reprolab.scoring import ScoreWeights, compare_claim, compute_score, level_reached
 from reprolab.state import RunInput, RunState
 from reprolab.tracing import Tracer
@@ -80,6 +80,102 @@ def test_levels_are_cumulative(resnet_state: RunState) -> None:
         attempt.succeeded = False
     level, _ = level_reached(resnet_state)
     assert level == PyramidLevel.REPO_ANALYZED
+
+
+def test_budget_scaled_pass_does_not_reach_l5(resnet_state: RunState) -> None:
+    # две команды: первая завершилась, вторая упёрлась в лимит (budget_scaled), но её claim
+    # попал в допуск → это partial, а не L5
+    full = resnet_state.runs[0]
+    full.metrics["err_r110"] = 6.50
+    full.claim_ids = ["r20", "r56", "r110"]
+    scaled = full.model_copy(
+        update={
+            "command": ["python", "trainer.py", "--depth", "32"],
+            "claim_ids": ["r32"],
+            "completed": False,
+            "budget_scaled": True,
+            "metrics": {"err_r32": 7.6},
+        }
+    )
+    resnet_state.runs.append(scaled)
+    state = ResultsValidator().run(resnet_state, Tracer("t"))
+    assert all(c.status == ClaimStatus.PASS for c in state.claim_checks)
+    by_id = {c.claim_id: c for c in state.claim_checks}
+    assert by_id["r32"].budget_scaled is True
+    assert by_id["r20"].budget_scaled is None
+    assert level_reached(state) == (PyramidLevel.EXPERIMENT_COMPLETES, True)
+
+
+def test_env_score_needs_working_imports(resnet_state: RunState) -> None:
+    # образ собран, но импорты падают (L1) — env не выше, чем у среды, дошедшей до L2
+    assert resnet_state.env is not None
+    broken = resnet_state.model_copy(deep=True)
+    assert broken.env is not None
+    broken.env.imports_ok = False
+    broken.env.attempts = [
+        EnvAttempt(number=i, python_version="3.11", succeeded=True) for i in range(1, 9)
+    ]
+    working = resnet_state.model_copy(deep=True)
+    assert working.env is not None
+    working.env.attempts = [
+        EnvAttempt(number=1, python_version="3.11", succeeded=False, error="x"),
+        EnvAttempt(number=2, python_version="3.11", succeeded=False, error="x"),
+        EnvAttempt(number=3, python_version="3.11", succeeded=True),
+    ]
+    assert level_reached(broken)[0] == PyramidLevel.DEPS_RESOLVED
+    assert compute_score(broken, PyramidLevel.DEPS_RESOLVED).env == 0.0
+    assert compute_score(working, PyramidLevel.IMPORTS_OK).env == pytest.approx(0.6)
+
+
+def test_env_penalty_counts_import_failures() -> None:
+    # gcn: 3 упавшие сборки + 1 образ с падающим импортом, 5-я попытка рабочая
+    env = EnvSpec(
+        attempts=[
+            EnvAttempt(number=i, python_version="3.7", succeeded=i >= 4) for i in range(1, 6)
+        ],
+        imports_ok=True,
+    )
+    state = RunState(input=RunInput(repo_url="x"), env=env)
+    assert compute_score(state, PyramidLevel.IMPORTS_OK).env == pytest.approx(0.2)
+
+
+def test_score_is_monotonic_in_level(resnet_state: RunState) -> None:
+    # тот же прогон, обрезанный на каждом уровне: score не убывает с уровнем
+    full = ResultsValidator().run(resnet_state, Tracer("t"))
+    stages = [
+        RunState(input=full.input, repo=full.repo),
+        full.model_copy(
+            update={
+                "env": full.env.model_copy(update={"imports_ok": False}) if full.env else None,
+                "runs": [],
+                "claim_checks": [],
+            }
+        ),
+        full.model_copy(update={"runs": [], "claim_checks": []}),
+        full.model_copy(
+            update={
+                "runs": [full.runs[0].model_copy(update={"completed": False})],
+                "claim_checks": [],
+            }
+        ),
+        full.model_copy(update={"claim_checks": []}),
+        full,
+    ]
+    scores = []
+    for s in stages:
+        level, _ = level_reached(s)
+        scores.append(compute_score(s, level).total)
+    assert scores == sorted(scores)
+
+
+def test_not_run_reason_says_why(resnet_state: RunState) -> None:
+    run = resnet_state.runs[0]
+    del run.metrics["err_r56"]  # команда отработала, но метрики нет в выводе
+    run.claim_ids = ["r20", "r56", "r110"]  # для r32 команда не запускалась
+    state = ResultsValidator().run(resnet_state, Tracer("t"))
+    reasons = {c.claim_id: c.reason for c in state.claim_checks}
+    assert reasons["r56"] == "metric not found in run output"
+    assert reasons["r32"] is not None and "no command was run" in reasons["r32"]
 
 
 def test_unchecked_claims_block_full_l5(resnet_state: RunState) -> None:

@@ -46,6 +46,8 @@ class ExecResult:
     stderr_tail: str = ""
     duration_s: float = 0.0
     timed_out: bool = False
+    # почему процесс остановлен снаружи: "timeout" или "output_limit" (каталог вывода переполнен)
+    stop_reason: str | None = None
 
 
 class Sandbox(Protocol):

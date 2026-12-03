@@ -70,12 +70,11 @@ def test_load_suite_and_run_input(suite: Path) -> None:
     assert [e.id for e in entries] == ["aaa", "bbb"]
     a = entries[0]
     assert a.arxiv == "1609.02907" and a.title == "Paper A" and a.workdir == "sub"
-    explicit = run_input_for(a, "naive", explicit=True)
-    assert explicit.mode == "naive" and explicit.command == ["python", "train.py"]
-    assert [c.id for c in explicit.claims] == ["a1", "a2"]
-    assert explicit.claims[0].scale == 100 and explicit.claims[0].description == "acc (Table 2)"
-    implicit = run_input_for(a, "repair", explicit=False)
-    assert implicit.claims == [] and implicit.command is None
+    assert a.command == ["python", "train.py"] and [c["id"] for c in a.claims] == ["a1", "a2"]
+    # claims/command агенты читают из самого suite, в RunInput их не копируем
+    inp = run_input_for(a, "repair")
+    assert inp.mode == "repair" and inp.arxiv_id == "1609.02907"
+    assert inp.claims == [] and inp.command is None
 
 
 def test_load_suite_rejects_duplicates(tmp_path: Path) -> None:
@@ -101,17 +100,15 @@ def test_run_suite_continues_on_failure_and_resumes(tmp_path: Path) -> None:
             raise RuntimeError("boom")
         return f"run-{len(calls)}", tmp_path / f"run-{len(calls)}", 2
 
-    recs = run_suite(
-        entries, ["naive", "repair"], 1, out, run_fn, explicit=False, echo=lambda s: None
-    )
+    recs = run_suite(entries, ["naive", "repair"], 1, out, run_fn, echo=lambda s: None)
     assert [r["status"] for r in recs] == ["finished", "finished", "error", "error"]
     assert recs[2]["error"] == "RuntimeError: boom"
     with pytest.raises(ValueError, match="--resume"):
-        run_suite(entries, ["naive"], 1, out, run_fn, explicit=False, echo=lambda s: None)
+        run_suite(entries, ["naive"], 1, out, run_fn, echo=lambda s: None)
 
     fail.clear()
     calls.clear()
-    run_suite(entries, ["naive", "repair"], 1, out, run_fn, explicit=False, resume=True,
+    run_suite(entries, ["naive", "repair"], 1, out, run_fn, resume=True,
               echo=lambda s: None)  # fmt: skip
     assert calls == [("bbb", "naive"), ("bbb", "repair")]
     latest = latest_records(read_records(out))

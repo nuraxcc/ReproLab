@@ -208,14 +208,17 @@ def claim_counts(records: list[dict[str, Any]]) -> tuple[int, int, int]:
 def effective_level(recorded: int | None, records: list[dict[str, Any]]) -> tuple[int | None, bool]:
     """(level, level5_partial) under the current pyramid rule, recomputed from the trace.
 
-    L5 only if every claim was checked and passed; otherwise the level stays L4 and
-    "partial" means at least one claim passed. Old traces were scored with a looser rule,
-    so the recorded `scored.level` / report level is not trusted at L4+.
+    L5 only if every claim was checked and passed on a full-length run; otherwise the level
+    stays L4 and "partial" means at least one claim passed. Old traces were scored with a
+    looser rule, so the recorded `scored.level` / report level is not trusted at L4+.
     """
     if recorded is None or recorded < 4:
         return recorded, False
     passed, _checked, total = claim_counts(records)
-    if total and passed == total:
+    scaled = any(
+        data_of(r).get("budget_scaled") for r in records if r.get("event") == "claim_checked"
+    )
+    if total and passed == total and not scaled:
         return 5, False
     return 4, passed > 0
 

@@ -1,6 +1,6 @@
 """Results Validator: maps claims to run metrics and compares them deterministically."""
 
-from reprolab.schemas import RunResult
+from reprolab.schemas import Claim, ClaimStatus, RunResult
 from reprolab.scoring import compare_claim
 from reprolab.state import RunState
 from reprolab.tracing import Tracer
@@ -40,10 +40,25 @@ class ResultsValidator:
             )
             if run is not None and run.deterministic and check.n_runs:
                 check = check.model_copy(update={"deterministic": True})
+            if scaled and check.n_runs:
+                check = check.model_copy(update={"budget_scaled": True})
+            if check.status == ClaimStatus.NOT_RUN and claim.is_quantitative:
+                check = check.model_copy(update={"reason": _not_run_reason(state.runs, claim, run)})
             tracer.emit(self.name, "claim_checked", **check.model_dump(mode="json"))
             checks.append(check)
 
         return state.model_copy(update={"claim_checks": checks})
+
+
+def _not_run_reason(runs: list[RunResult], claim: Claim, run: RunResult | None) -> str:
+    """Why a quantitative claim got no value: the report must not blame the output wrongly."""
+    if run is not None:
+        return "metric not found in run output"
+    if not any(claim.id in r.claim_ids for r in runs):
+        if claim.pattern is None and claim.metric is None:
+            return "no pattern or metric to read the value from the output"
+        return "no command was run for this claim (time budget or command limit)"
+    return "its command did not complete"
 
 
 def _run_for_claim(runs: list[RunResult], claim_id: str) -> RunResult | None:

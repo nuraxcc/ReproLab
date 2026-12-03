@@ -314,6 +314,7 @@ def test_runs_listing_and_trace(server: ReproLabServer, tmp_path: Path) -> None:
         "author_fixes": 0,
         "claims_passed": 0,
         "claims_total": 0,
+        "claims_scaled": False,
         "level5_partial": False,
     }
     assert runs[1]["finished"] is False and runs[1]["level"] is None

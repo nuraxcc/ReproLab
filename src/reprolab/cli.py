@@ -135,7 +135,13 @@ def run(
         str, typer.Option(help="Git URL of the paper's repository, or a local directory.")
     ],
     arxiv: Annotated[str | None, typer.Option(help="arXiv id, e.g. 1512.03385.")] = None,
-    budget: Annotated[float, typer.Option(help="GPU-hours budget.")] = 2.0,
+    budget: Annotated[
+        float,
+        typer.Option(
+            help="Overall wall-clock cap in hours for all experiment runs (GPU or CPU); "
+            "the tighter of this and --time-limit applies."
+        ),
+    ] = 2.0,
     mode: Annotated[
         Mode, typer.Option(help="repair = full environment repair; naive = README baseline.")
     ] = Mode.repair,
@@ -350,7 +356,15 @@ def bench(
     suite: Annotated[Path, typer.Option(help="Benchmark yaml (benchmarks/<file>.yaml).")],
     out: Annotated[Path, typer.Option(help="Results directory, e.g. results/<name>/.")],
     modes: Annotated[str, typer.Option(help="Comma-separated: naive,repair.")] = "naive,repair",
-    repeat: Annotated[int, typer.Option(help="Runs per repo x mode.", min=1, max=10)] = 1,
+    repeat: Annotated[
+        int,
+        typer.Option(
+            help="Runs per repo x mode. Statistics count one run per repo x mode (the lowest "
+            "repeat finished in both modes); extra runs stay in runs.jsonl.",
+            min=1,
+            max=10,
+        ),
+    ] = 1,
     only: Annotated[str | None, typer.Option(help="Comma-separated suite ids to run.")] = None,
     resume: Annotated[bool, typer.Option(help="Skip (repo, mode, repeat) already done.")] = False,
     runs_dir: Annotated[Path, typer.Option(help="Directory for run traces.")] = Path("runs"),
@@ -460,7 +474,6 @@ def bench(
             repeat,
             out,
             run_fn,
-            explicit=False,
             resume=resume,
             echo=typer.echo,
         )

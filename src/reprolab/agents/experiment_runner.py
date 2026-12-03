@@ -76,6 +76,11 @@ MATCH_MAX_LINE_CHARS = 2000
 MATCH_TIMEOUT_S = 5.0
 # сколько лога эксперимента сохраняем в runs/<id>/experiment.log
 LOG_MAX_BYTES = 20_000_000
+# защита хоста от вывода контейнера: в трассу идёт ограниченная выжимка, полный лог — на диске
+LOG_PARTIAL_MAX_BYTES = 64 * 1024
+LOG_LINE_MAX_CHARS = 2000
+LOG_MAX_EVENTS = 5000
+LOG_LINE_TRUNCATED = " [reprolab: line truncated]"
 
 
 class ExperimentError(RuntimeError):
@@ -103,6 +108,14 @@ class Job:
     claims: list[Claim] = field(default_factory=list)
 
 
+@dataclass
+class _LogBudget:
+    """`experiment_log` events left for the whole run (shared by all streamers)."""
+
+    events_left: int = LOG_MAX_EVENTS
+    truncated: bool = False
+
+
 @dataclass(frozen=True)
 class _JobContext:
     image: str
@@ -114,6 +127,7 @@ class _JobContext:
     deadline: float
     repeats: int = 1
     jobs: int = 1  # сколько команд делят бюджет
+    log_budget: _LogBudget = field(default_factory=_LogBudget)
 
 
 def is_deterministic(values: dict[str, list[float]]) -> bool:
@@ -370,10 +384,13 @@ def extract_claim_values(
 class _LogStreamer:
     """Background thread: new lines of a growing log file -> `experiment_log` events."""
 
-    def __init__(self, path: Path, tracer: Tracer, agent: str) -> None:
+    def __init__(
+        self, path: Path, tracer: Tracer, agent: str, budget: _LogBudget | None = None
+    ) -> None:
         self.path = path
         self.tracer = tracer
         self.agent = agent
+        self.budget = budget if budget is not None else _LogBudget()
         self._offset = 0
         self._partial = b""
         self._stop = threading.Event()
@@ -393,6 +410,8 @@ class _LogStreamer:
             self._flush(final=False)
 
     def _flush(self, final: bool) -> None:
+        if self.budget.truncated:
+            return  # лимит событий исчерпан: файл дальше не читаем
         f = open_container_file(self.path)
         if f is None:
             return
@@ -407,9 +426,24 @@ class _LogStreamer:
         # tqdm и прогресс-бары пишут через \r — считаем это концом строки
         parts = data.replace(b"\r", b"\n").split(b"\n")
         self._partial = b"" if final else parts.pop()
-        lines = [p.decode("utf-8", errors="replace") for p in parts if p.strip()]
-        if lines:
-            self.tracer.emit(self.agent, "experiment_log", lines=lines[-LOG_BATCH_LINES:])
+        if len(self._partial) > LOG_PARTIAL_MAX_BYTES:
+            # строка без конца растёт бесконечно — принудительно обрываем её
+            parts.append(self._partial)
+            self._partial = b""
+        lines = [_clip_line(p.decode("utf-8", errors="replace")) for p in parts if p.strip()]
+        if not lines:
+            return
+        if self.budget.events_left <= 0:
+            self.budget.truncated = True
+            self.tracer.emit(
+                self.agent,
+                "log_truncated",
+                note=f"more than {LOG_MAX_EVENTS} experiment_log events; "
+                "the full log is in the run directory",
+            )
+            return
+        self.budget.events_left -= 1
+        self.tracer.emit(self.agent, "experiment_log", lines=lines[-LOG_BATCH_LINES:])
 
 
 class ExperimentRunner:
@@ -628,7 +662,13 @@ class ExperimentRunner:
                     reason="time budget exhausted",
                 )
                 break
-            time_limit = max(1.0, remaining)
+            if repeat == 0:
+                # первый прогон берёт только свою долю: иначе первая команда съест весь бюджет,
+                # а следующие не запустятся (их claims станут not_run вместо partial)
+                share = remaining / max(1, ctx.jobs - index)
+                time_limit = max(1.0, max(share, min(remaining, MIN_JOB_TIME_S)))
+            else:
+                time_limit = max(1.0, remaining)
             tracer.emit(
                 self.name,
                 "experiment_started",
@@ -651,7 +691,7 @@ class ExperimentRunner:
             )
             log_path = ctx.out_dir / log_name
             log_path.unlink(missing_ok=True)
-            with _LogStreamer(log_path, tracer, self.name):
+            with _LogStreamer(log_path, tracer, self.name, ctx.log_budget):
                 full = sandbox.exec(
                     ctx.image,
                     wrapped(log_name),
@@ -677,18 +717,21 @@ class ExperimentRunner:
                 if completed or partial_ok
                 else {}
             )
+            stop = {"stop_reason": full.stop_reason} if full.stop_reason == "output_limit" else {}
             tracer.emit(
                 self.name,
                 "experiment_finished",
                 exit_code=None if full.timed_out else full.exit_code,
                 duration_s=round(full.duration_s, 2),
                 completed=completed,
-                budget_scaled=full.timed_out,
+                # как в RunResult: урезан только первый прогон, оборванный повтор — нет
+                budget_scaled=partial_ok,
                 timed_out=full.timed_out,
                 metrics={c.metric: found[c.id] for c in job.claims if c.id in found and c.metric},
                 log_path=str(final_log),
                 job=index,
                 repeat=repeat,
+                **stop,
             )
             if full.timed_out:
                 if partial_ok:
@@ -905,6 +948,12 @@ def _output(log_path: Path, result: ExecResult) -> str:
             text = f.read().decode("utf-8", errors="replace")
     extra = "\n".join(s for s in (result.stdout_tail, result.stderr_tail) if s.strip())
     return f"{text}\n{extra}" if text and extra else text or extra
+
+
+def _clip_line(line: str) -> str:
+    if len(line) <= LOG_LINE_MAX_CHARS:
+        return line
+    return line[:LOG_LINE_MAX_CHARS] + LOG_LINE_TRUNCATED
 
 
 def _last_line(text: str) -> str:

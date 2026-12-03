@@ -87,6 +87,20 @@ def pin_line(name: str, version: str) -> str | None:
     return None
 
 
+def lock_pins(text: str) -> list[str]:
+    """Plain `name==version` lines of an untrusted `pip freeze` output; anything else dropped.
+
+    Options (`--index-url`), URLs (`pkg @ git+...`), editables and comments never pass.
+    """
+    pins: list[str] = []
+    for raw in text.splitlines():
+        name, sep, version = raw.strip().partition("==")
+        line = pin_line(name, version) if sep else None
+        if line is not None:
+            pins.append(line)
+    return pins
+
+
 def report_pins(report: Any) -> list[str]:
     """`name==version` of every package pip chose (wheels and sdists) from a `--report` JSON.
 

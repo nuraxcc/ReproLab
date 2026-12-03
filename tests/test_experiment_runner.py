@@ -372,3 +372,35 @@ def test_non_finite_metric_is_not_found() -> None:
         "v": None,
         "w": [None, 1.5],
     }
+
+
+def test_log_streamer_breaks_endless_line_and_clips_it(tmp_path: Path) -> None:
+    from reprolab.agents import experiment_runner as er
+
+    log = tmp_path / "experiment.log"
+    log.write_bytes(b"x" * (er.LOG_PARTIAL_MAX_BYTES + 10))  # без перевода строки
+    tracer = Tracer("t")
+    streamer = er._LogStreamer(log, tracer, "experiment_runner")
+    streamer._flush(final=False)
+
+    assert streamer._partial == b""  # буфер не копится без границ
+    (event,) = tracer.events
+    (line,) = event["data"]["lines"]
+    assert line == "x" * er.LOG_LINE_MAX_CHARS + er.LOG_LINE_TRUNCATED
+
+
+def test_log_streamer_event_cap_is_shared_and_ends_with_marker(tmp_path: Path) -> None:
+    from reprolab.agents import experiment_runner as er
+
+    log = tmp_path / "experiment.log"
+    tracer = Tracer("t")
+    budget = er._LogBudget(events_left=2)
+    for n in range(4):
+        with log.open("a", encoding="utf-8") as f:
+            f.write(f"epoch {n}\n")
+        # новый стример на каждый прогон, бюджет событий — общий на запуск
+        er._LogStreamer(log, tracer, "experiment_runner", budget)._flush(final=True)
+
+    names = [e["event"] for e in tracer.events]
+    assert names == ["experiment_log", "experiment_log", "log_truncated"]
+    assert budget.truncated

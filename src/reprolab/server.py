@@ -280,6 +280,7 @@ def summarize_run(run_id: str, records: list[dict[str, Any]]) -> dict[str, Any]:
         "author_fixes": 0,
         "claims_passed": 0,
         "claims_total": 0,
+        "claims_scaled": False,
     }
     loaded_claims = 0
     checked = 0
@@ -308,6 +309,8 @@ def summarize_run(run_id: str, records: list[dict[str, Any]]) -> dict[str, Any]:
         elif event == "claim_checked":
             checked += 1
             summary["claims_passed"] += data.get("status") == "pass"
+            if data.get("budget_scaled") is True:
+                summary["claims_scaled"] = True
         elif event == "scored":
             level = data.get("level")
             total = data.get("total")

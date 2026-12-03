@@ -173,9 +173,16 @@ def test_rank_entrypoints() -> None:
 def test_remote_url_validation() -> None:
     validate_remote_url("https://github.com/org/repo.git")
     validate_remote_url("git@github.com:org/repo.git")
+    validate_remote_url("ssh://git@github.com/org/repo.git")
     for bad in ("file:///etc", "ext::sh -c id", "--upload-pack=x", "/no/such/dir/xyz"):
         with pytest.raises(ValueError):
             validate_remote_url(bad)
+
+
+@pytest.mark.parametrize("url", ["http://github.com/o/r.git", "git://github.com/o/r.git"])
+def test_unencrypted_remote_urls_are_rejected(url: str) -> None:
+    with pytest.raises(ValueError, match="use https"):
+        validate_remote_url(url)
 
 
 def test_redact_url() -> None:
@@ -374,3 +381,39 @@ def test_read_head_sha_rejects_absolute_ref(tmp_path: Path) -> None:
     write(repo, ".git/HEAD", "ref: refs/heads/main\n")
     write(repo, ".git/refs/heads/main", f"{'d' * 40}\n")
     assert read_head_sha(repo) == "d" * 40
+
+
+def test_clone_disables_lfs_and_credential_helpers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[tuple[list[str], dict[str, str]]] = []
+
+    def fake_run(args: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
+        env = kwargs.get("env")
+        assert isinstance(env, dict)
+        calls.append((args, env))
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setenv("GIT_LFS_SKIP_SMUDGE", "0")
+    monkeypatch.setattr("reprolab.agents.repo_analyzer.shutil.which", lambda _: "git")
+    monkeypatch.setattr("reprolab.agents.repo_analyzer.subprocess.run", fake_run)
+    RepoAnalyzer()._clone("https://github.com/o/r.git", tmp_path / "repo")
+
+    clone, env = calls[0]
+    before = clone[: clone.index("clone")]
+    for option in (
+        "filter.lfs.smudge=",
+        "filter.lfs.process=",
+        "filter.lfs.required=false",
+        "credential.helper=",
+        "protocol.file.allow=never",
+        "protocol.ext.allow=never",
+    ):
+        assert option in before
+        assert before[before.index(option) - 1] == "-c"
+    assert "--no-recurse-submodules" in clone
+    assert env["GIT_LFS_SKIP_SMUDGE"] == "1"
+    assert env["GCM_INTERACTIVE"] == "never"
+    assert env["GIT_TERMINAL_PROMPT"] == "0"
+    # remote set-url идёт с тем же окружением
+    assert calls[1][1]["GIT_LFS_SKIP_SMUDGE"] == "1"

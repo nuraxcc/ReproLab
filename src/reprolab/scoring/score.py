@@ -34,9 +34,13 @@ def compute_score(
 ) -> ScoreBreakdown:
     w = weights or ScoreWeights()
 
+    # среда засчитывается, только когда импорты работают (L2): образ, в котором код не
+    # импортируется, не лучше несобранного. Штраф — за каждую попытку до рабочей, включая
+    # попытки «собралось, но импорт падает»; иначе L1 получал бы env выше, чем L2
     env = 0.0
-    if state.env is not None and state.env.succeeded:
-        env = max(0.0, 1.0 - w.env_retry_penalty * state.env.retries)
+    if state.env is not None and state.env.imports_ok:
+        failed = max(0, len(state.env.attempts) - 1)
+        env = max(0.0, 1.0 - w.env_retry_penalty * failed)
 
     if level is not None and level >= PyramidLevel.EXPERIMENT_COMPLETES:
         exec_ = 1.0

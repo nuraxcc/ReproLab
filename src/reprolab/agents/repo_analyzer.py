@@ -68,7 +68,8 @@ DEPENDENCY_FILE_NAMES = frozenset(
 )
 README_NAMES = ("README.md", "README.rst", "README.txt", "README", "readme.md", "Readme.md")
 
-ALLOWED_URL_SCHEMES = ("https", "http", "ssh", "git")
+# http:// и git:// не шифруются: MITM может подменить код, который мы потом запускаем
+ALLOWED_URL_SCHEMES = ("https", "ssh")
 SCP_LIKE_URL = re.compile(r"^[\w.-]+@[\w.-]+:[\w./~-]+$")
 SAFE_RUN_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 SHA_RE = re.compile(r"^[0-9a-f]{40}([0-9a-f]{24})?$")
@@ -204,6 +205,17 @@ class RepoAnalyzer:
             "-c",
             # иначе на Windows git может переписать окончания строк в файлах авторов
             "core.autocrlf=false",
+            # LFS не скачиваем: `.lfsconfig` репозитория задаёт lfs.url (SSRF, объём без границ)
+            "-c",
+            "filter.lfs.smudge=",
+            "-c",
+            "filter.lfs.process=",
+            "-c",
+            "filter.lfs.required=false",
+            "-c",
+            # пустое значение сбрасывает все помощники: Credential Manager не подставит токен
+            # пользователя для чужого хоста
+            "credential.helper=",
             "clone",
             "--depth",
             "1",
@@ -213,7 +225,12 @@ class RepoAnalyzer:
             str(target),
         ]
         # без интерактивного запроса пароля: приватный репо без токена должен падать, а не висеть
-        env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+        env = {
+            **os.environ,
+            "GIT_TERMINAL_PROMPT": "0",
+            "GCM_INTERACTIVE": "never",
+            "GIT_LFS_SKIP_SMUDGE": "1",
+        }
         try:
             subprocess.run(
                 args,
@@ -728,6 +745,7 @@ def validate_remote_url(url: str) -> None:
     scheme = urlsplit(url).scheme.lower()
     if scheme not in ALLOWED_URL_SCHEMES:
         raise ValueError(
-            f"Unsupported repository URL (expected an existing local directory or "
-            f"{'/'.join(ALLOWED_URL_SCHEMES)} URL): {redact_url(url)}"
+            f"Unsupported repository URL {redact_url(url)}: expected an existing local "
+            "directory, an https:// URL (recommended) or ssh (ssh://, git@host:path); "
+            "unencrypted http:// and git:// are not allowed, use https"
         )

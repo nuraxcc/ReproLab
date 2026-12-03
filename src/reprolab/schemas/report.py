@@ -29,6 +29,8 @@ class ClaimCheck(BaseModel):
     effective_tolerance: float | None = None
     # прогоны дали одинаковые значения: расхождение систематическое, а не шум seed
     deterministic: bool | None = None
+    # значение получено из урезанного по бюджету прогона: даже pass не даёт L5
+    budget_scaled: bool | None = None
 
     @property
     def delta(self) -> float | None:

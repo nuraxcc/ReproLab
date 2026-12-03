@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
+from reprolab.sandbox.wheel_download import lock_pins
 from reprolab.taxonomy import (
     claim_counts,
     data_of,
@@ -169,11 +170,8 @@ def plan_export(run_dir: Path, *, roots: list[Path] | None = None) -> ExportPlan
             f"lockfile of the successful build not found ({lock_text!r}); run export-fix from "
             "the directory the run was started in, or pass --root"
         )
-    lock_lines = [
-        ln.strip()
-        for ln in lock_path.read_text(encoding="utf-8").splitlines()
-        if ln.strip() and not ln.lstrip().startswith("#")
-    ]
+    # лок вышел из контейнера: в PR попадают только строки вида name==version
+    lock_lines = lock_pins(lock_path.read_text(encoding="utf-8", errors="replace"))
     build_dockerfile = lock_path.parent / "Dockerfile"
     uv_image = None
     if build_dockerfile.is_file():

@@ -2,8 +2,9 @@
 
 Build: a generated Dockerfile in a separate build context (`<workspace>/<run_id>/build/attempt-N/`).
 The author's repository is first copied into `<workspace>/<run_id>/build/repo-snapshot/`
-without `.git` (it may hold the remote URL and other metadata we do not want in an image),
-then attached as a named BuildKit context and copied into the image. The host clone is
+without `.git` (it may hold the remote URL and other metadata we do not want in an image) and
+without secret-looking files; a git work tree contributes only its tracked files. It is then
+attached as a named BuildKit context and copied into the image. The host clone is
 never modified. Dependencies are installed with `uv pip install --system` during the build
 (the only step with network access).
 
@@ -16,6 +17,8 @@ the pipes open, and reading them would hang past the timeout.
 """
 
 import contextlib
+import fnmatch
+import itertools
 import os
 import re
 import shutil
@@ -30,6 +33,7 @@ from typing import IO, Any, NamedTuple, Protocol
 
 from reprolab.sandbox.base import TAIL_CHARS, BuildRequest, BuildResult, ExecResult, tail
 from reprolab.sandbox.wheel_cache import WheelCache, split_torch
+from reprolab.sandbox.wheel_download import lock_pins
 
 
 class Process(Protocol):
@@ -55,6 +59,34 @@ UV_CACHE_ID = "reprolab-uv"
 # Docker Desktop на Windows: процессы, запущенные до установки, не видят его в PATH
 WINDOWS_DOCKER = Path("C:/Program Files/Docker/Docker/resources/bin/docker.exe")
 
+
+# похожее на секреты в снимок (и в образ) не копируем: локальный каталог пользователя может
+# содержать .env, ключи, gha-creds-*.json (сравнение без учёта регистра, по любой части пути)
+SECRET_NAME_PATTERNS = (
+    ".git",
+    ".env",
+    ".env.*",
+    ".netrc",
+    "_netrc",
+    "*.pem",
+    "*.key",
+    "id_rsa*",
+    "id_ed25519*",
+    "id_ecdsa*",
+    "gha-creds-*.json",
+    ".aws",
+    ".ssh",
+    ".git-credentials",
+    ".pypirc",
+)
+LS_FILES_TIMEOUT_S = 60.0
+# лок — это `uv pip freeze` (десятки КБ); больше — мусор от недоверенного образа
+LOCKFILE_MAX_BYTES = 2_000_000
+
+# офлайн-контейнер, который нарастил каталог вывода больше чем на столько, останавливается:
+# иначе он заполнит диск хоста (данные качает только data prep — он идёт с сетью)
+DEFAULT_MAX_OUTPUT_BYTES = 5 * 1024**3
+OUTPUT_CHECK_INTERVAL_S = 5.0
 
 KILL_WAIT_S = 30.0
 PROGRESS_INTERVAL_S = 30.0
@@ -318,6 +350,30 @@ def _is_windows() -> bool:
     return os.name == "nt"
 
 
+class _OutputLimitExceeded(Exception):
+    """Raised from the exec heartbeat: the out dir grew past the limit."""
+
+
+def dir_size(path: Path) -> int:
+    """Total size of regular files under `path`; links are not followed, errors are skipped."""
+    total = 0
+    stack = [str(path)]
+    while stack:
+        try:
+            with os.scandir(stack.pop()) as it:
+                for entry in it:
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            stack.append(entry.path)
+                        elif entry.is_file(follow_symlinks=False):
+                            total += entry.stat(follow_symlinks=False).st_size
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    return total
+
+
 class _Outcome(NamedTuple):
     returncode: int | None  # None, если процесс убит по таймауту
     timed_out: bool
@@ -333,8 +389,11 @@ class DockerSandbox:
         cpus: float | None = None,
         popen: PopenFactory = subprocess.Popen,
         wheel_cache: WheelCache | None = None,
+        max_output_bytes: int | None = DEFAULT_MAX_OUTPUT_BYTES,
     ) -> None:
         self.workspace = workspace
+        # рост каталога вывода за один офлайн exec; None — без проверки
+        self.max_output_bytes = max_output_bytes
         self.gpus = gpus
         self.memory = memory
         self.cpus = cpus
@@ -417,8 +476,18 @@ class DockerSandbox:
         )
         return build_dir
 
-    def prepare_repo_snapshot(self, run_id: str, repo_path: Path) -> Path:
-        """Copy of the repo without `.git`, created once per run and reused by all attempts."""
+    def prepare_repo_snapshot(
+        self,
+        run_id: str,
+        repo_path: Path,
+        progress: Callable[[dict[str, Any]], None] | None = None,
+    ) -> Path:
+        """Copy of the repo without `.git` and secret-looking files, created once per run.
+
+        A git work tree contributes only its tracked files (a local checkout may hold `.env`,
+        credentials, build junk); any other directory is copied whole. Secret-looking names
+        (`SECRET_NAME_PATTERNS`) are skipped in both cases. Reused by all attempts.
+        """
         cached = self._snapshots.get(run_id)
         if cached is not None and cached.is_dir():
             return cached
@@ -426,9 +495,10 @@ class DockerSandbox:
         if target.exists():
             shutil.rmtree(target)  # остаток прошлого запуска с тем же run_id
         target.parent.mkdir(parents=True, exist_ok=True)
-        # symlinks=True: ссылки копируются как ссылки, файлы хоста вне репо в образ не попадут
-        shutil.copytree(repo_path, target, symlinks=True, ignore=shutil.ignore_patterns(".git"))
+        stats = copy_repo_snapshot(repo_path, target)
         self._snapshots[run_id] = target
+        if progress is not None:
+            progress({"phase": "local_snapshot", **stats})
         return target
 
     def build(self, spec: BuildRequest) -> BuildResult:
@@ -436,7 +506,9 @@ class DockerSandbox:
         repo_context: Path | None = None
         if spec.repo_path is not None:
             try:
-                repo_context = self.prepare_repo_snapshot(spec.run_id, spec.repo_path)
+                repo_context = self.prepare_repo_snapshot(
+                    spec.run_id, spec.repo_path, spec.progress
+                )
             except (OSError, shutil.Error) as exc:
                 return BuildResult(
                     succeeded=False, stderr_tail=f"failed to snapshot the repository: {exc}"
@@ -545,12 +617,23 @@ class DockerSandbox:
             out_dir=out_dir,
         )
         started = time.monotonic()
+        heartbeat = self._output_guard(out_dir) if not network else None
+        over_limit = False
         try:
             with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
                 try:
-                    outcome = self._spawn(args, timeout, stdout=out, stderr=err)
+                    outcome = self._spawn(
+                        args,
+                        timeout,
+                        stdout=out,
+                        stderr=err,
+                        heartbeat=heartbeat,
+                        interval=OUTPUT_CHECK_INTERVAL_S,
+                    )
                 except OSError:
                     raise
+                except _OutputLimitExceeded:
+                    outcome, over_limit = _Outcome(None, True), True
                 except BaseException:
                     # Ctrl+C и т.п.: контейнер не должен пережить нас
                     self._remove_container(name)
@@ -565,12 +648,18 @@ class DockerSandbox:
         if outcome.timed_out:
             # убитый docker CLI не останавливает контейнер — удаляем его явно
             self._remove_container(name)
+            note = (
+                f"stopped: output directory grew by more than {self.max_output_bytes} bytes"
+                if over_limit
+                else f"timed out after {timeout:.0f}s"
+            )
             return ExecResult(
                 exit_code=-1,
                 stdout_tail=stdout,
-                stderr_tail=tail(stderr + f"\ntimed out after {timeout:.0f}s"),
+                stderr_tail=tail(stderr + f"\n{note}"),
                 duration_s=time.monotonic() - started,
                 timed_out=True,
+                stop_reason="output_limit" if over_limit else "timeout",
             )
         return ExecResult(
             exit_code=outcome.returncode if outcome.returncode is not None else -1,
@@ -579,18 +668,43 @@ class DockerSandbox:
             duration_s=time.monotonic() - started,
         )
 
+    def _output_guard(self, out_dir: Path | None) -> Callable[[], None] | None:
+        """Heartbeat that stops an exec whose out dir grew past `max_output_bytes`."""
+        limit = self.max_output_bytes
+        if out_dir is None or limit is None:
+            return None
+        # каталог может уже содержать кэш данных: считаем только прирост
+        baseline = dir_size(out_dir)
+
+        def check() -> None:
+            if dir_size(out_dir) - baseline > limit:
+                raise _OutputLimitExceeded
+
+        return check
+
     def _export_lockfile(self, tag: str, build_dir: Path) -> str | None:
+        """`name==version` lines of the image lockfile; None if missing or over the size cap."""
         args = run_command(
-            tag, ["cat", LOCKFILE_IN_IMAGE], name=f"reprolab-{uuid.uuid4().hex[:12]}"
+            tag,
+            # head ограничивает вывод ещё в контейнере: на диск хоста больше лимита не придёт
+            ["head", "-c", str(LOCKFILE_MAX_BYTES + 1), LOCKFILE_IN_IMAGE],
+            name=f"reprolab-{uuid.uuid4().hex[:12]}",
+            memory=self.memory,
+            cpus=self.effective_cpus(),
         )
         try:
-            code, stdout, _ = self._capture(args, timeout=60, limit=None)
+            with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+                outcome = self._spawn(args, 60, stdout=out, stderr=err)
+                size = out.seek(0, os.SEEK_END)
+                if outcome.returncode != 0 or size > LOCKFILE_MAX_BYTES:
+                    return None
+                out.seek(0)
+                raw = out.read()
         except OSError:
             return None
-        if code != 0:
-            return None
         path = build_dir / "requirements.lock"
-        path.write_text(stdout, encoding="utf-8")
+        pins = lock_pins(raw.decode("utf-8", errors="replace"))
+        path.write_text("".join(f"{line}\n" for line in pins), encoding="utf-8")
         return str(path)
 
     def _remove_container(self, name: str) -> None:
@@ -616,6 +730,7 @@ class DockerSandbox:
         stdout: IO[bytes],
         stderr: IO[bytes] | int,
         heartbeat: Callable[[], None] | None = None,
+        interval: float = PROGRESS_INTERVAL_S,
     ) -> _Outcome:
         kwargs: dict[str, Any] = {} if _is_windows() else {"start_new_session": True}
         if args and args[0] == "docker":
@@ -627,7 +742,7 @@ class DockerSandbox:
             deadline = time.monotonic() + timeout
             while True:
                 try:
-                    wait = min(PROGRESS_INTERVAL_S, max(0.1, deadline - time.monotonic()))
+                    wait = min(interval, max(0.1, deadline - time.monotonic()))
                     return _Outcome(proc.wait(timeout=wait), False)
                 except subprocess.TimeoutExpired:
                     if time.monotonic() >= deadline:
@@ -656,6 +771,91 @@ class DockerSandbox:
                 if killpg is not None:
                     killpg(proc.pid, getattr(signal, "SIGKILL", signal.SIGTERM))
             proc.wait(timeout=KILL_WAIT_S)
+
+
+def is_secret_path(rel: str) -> bool:
+    """True if a repo-relative path (any separator) looks like it holds credentials."""
+    parts = [p.lower() for p in re.split(r"[\\/]", rel) if p]
+    if any(fnmatch.fnmatchcase(p, pat) for p in parts for pat in SECRET_NAME_PATTERNS):
+        return True
+    return (".docker", "config.json") in itertools.pairwise(parts)
+
+
+def tracked_files(repo_path: Path) -> list[str] | None:
+    """Tracked paths of a git work tree rooted exactly at `repo_path`; None if not one."""
+    git = shutil.which("git")
+    if git is None or not (repo_path / ".git").exists():
+        return None
+    # поиск .git не поднимается выше repo_path: иначе подхватился бы чужой родительский репо
+    env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(repo_path.resolve().parent)}
+    try:
+        done = subprocess.run(
+            # fsmonitor из .git/config запускал бы произвольную команду
+            [git, "-c", "core.quotepath=off", "-c", "core.fsmonitor=false"]
+            + ["-C", str(repo_path), "ls-files", "-z"],
+            capture_output=True,
+            timeout=LS_FILES_TIMEOUT_S,
+            check=False,
+            env=env,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    names = done.stdout.decode("utf-8", errors="surrogateescape").split("\0")
+    return [n for n in names if n]
+
+
+def copy_repo_snapshot(source: Path, target: Path) -> dict[str, Any]:
+    """Copy `source` into a new `target` (see `DockerSandbox.prepare_repo_snapshot`).
+
+    Symlinks are copied as links, never followed: host files outside the repo stay out of
+    the image. Returns counts for the trace (no file names or contents).
+    """
+    skipped_secret = 0
+
+    def ignore(directory: str, names: list[str]) -> set[str]:
+        nonlocal skipped_secret
+        rel = os.path.relpath(directory, source)
+        hidden = {n for n in names if is_secret_path(n if rel == "." else f"{rel}/{n}")}
+        skipped_secret += len(hidden)
+        return hidden
+
+    tracked = tracked_files(source)
+    if tracked is None:
+        shutil.copytree(source, target, symlinks=True, ignore=ignore)
+        return {"mode": "directory", "skipped_secret": skipped_secret}
+
+    root = source.resolve()
+    target.mkdir(parents=True)
+    copied = 0
+    for rel in tracked:
+        parts = rel.split("/")
+        if rel.startswith("/") or ".." in parts:
+            continue
+        if is_secret_path(rel):
+            skipped_secret += 1
+            continue
+        src = source.joinpath(*parts)
+        # родитель не должен уводить за пределы репо через ссылку на каталог
+        if not src.parent.resolve().is_relative_to(root):
+            continue
+        dst = target.joinpath(*parts)
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if src.is_symlink():
+            os.symlink(os.readlink(src), dst)
+        elif src.is_dir():  # подмодуль (gitlink)
+            shutil.copytree(src, dst, symlinks=True, ignore=ignore)
+        elif src.is_file():
+            shutil.copy2(src, dst)
+        else:
+            continue  # удалён из рабочей копии
+        copied += 1
+    return {
+        "mode": "git_tracked",
+        "files": copied,
+        "skipped_secret": skipped_secret,
+    }
 
 
 def _read_tail(path: Path, limit: int = TAIL_CHARS) -> str:
