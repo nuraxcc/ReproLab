@@ -16,7 +16,7 @@ COPY benchmarks ./benchmarks
 RUN pip wheel --no-cache-dir --wheel-dir /wheels .
 
 # --- docker CLI + buildx (static binaries from the official image) ----------------------
-FROM docker:29.10.1-cli AS dockercli
+FROM docker:29.10.2-cli AS dockercli
 
 # --- runtime -----------------------------------------------------------------------------
 FROM python:3.12-slim-trixie
